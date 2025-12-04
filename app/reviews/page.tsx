@@ -116,9 +116,9 @@ export default async function ReviewsPage() {
               </div>
             </div>
 
-            <div className="bg-white rounded-2xl shadow-lg border border-gray-100 p-6">
+            {/* <div className="bg-white rounded-2xl shadow-lg border border-gray-100 p-6">
               <ReviewsList vehicleId={''} />
-            </div>
+            </div> */}
           </div>
 
           {/* RIGHT — Sidebar */}
