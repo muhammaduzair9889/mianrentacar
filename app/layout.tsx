@@ -13,30 +13,51 @@ export const metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
-      <body>
-        <header className="w-full border-b">
+      <body className="bg-slate-50 text-slate-800">
+
+        {/* HEADER */}
+        <header className="w-full bg-white shadow-sm border-b">
           <div className="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
-            <Link href="/home" className="text-xl font-semibold">Main Rent A Cars</Link>
-            <nav className="space-x-4 hidden md:block">
-              <Link href="/home" className="text-sm">Home</Link>
-              <Link href="/vehicles" className="text-sm">Vehicles</Link>
-              <Link href="/about" className="text-sm">About</Link>
-              <Link href="/contact" className="text-sm">Contact</Link>
-              <Link href="/admin/login" className="text-sm font-medium">Admin</Link>
+
+            {/* LOGO WITH BRAND COLOR */}
+            <Link 
+              href="/home" 
+              className="text-xl font-bold tracking-wide text-blue-700 hover:text-blue-800 transition"
+            >
+              Main Rent A Cars
+            </Link>
+
+            {/* DESKTOP NAV */}
+            <nav className="space-x-6 hidden md:block">
+              <Link href="/home" className="text-sm text-slate-700 hover:text-blue-700 transition">Home</Link>
+              <Link href="/vehicles" className="text-sm text-slate-700 hover:text-blue-700 transition">Vehicles</Link>
+              <Link href="/about" className="text-sm text-slate-700 hover:text-blue-700 transition">About</Link>
+              <Link href="/contact" className="text-sm text-slate-700 hover:text-blue-700 transition">Contact</Link>
+
+              <Link 
+                href="/admin/login" 
+                className="px-3 py-1.5 rounded-md bg-blue-700 text-white text-sm font-medium hover:bg-blue-800 transition shadow-sm"
+              >
+                Login
+              </Link>
             </nav>
+
+            {/* MOBILE NAV */}
             <MobileNav />
           </div>
         </header>
 
-        <main>{children}</main>
+        {/* MAIN CONTENT */}
+        <main className="min-h-screen">{children}</main>
 
-        <footer className="w-full border-t mt-12">
+        {/* FOOTER */}
+        <footer className="w-full bg-white border-t mt-12 shadow-sm">
           <div className="max-w-6xl mx-auto px-4 py-6 text-sm text-slate-600">
-            © {new Date().getFullYear()} Main Rent A Cars — All rights reserved.
+            © {new Date().getFullYear()} <span className="font-semibold text-blue-700">Uzair. Powered by innovation.</span> — All rights reserved.
           </div>
         </footer>
 
-        {/* Floating contact buttons appear on every page */}
+        {/* Floating contact buttons */}
         <FloatingContactButtons />
       </body>
     </html>

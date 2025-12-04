@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useMemo, useState } from 'react'
 import useSWR from 'swr'
+import { motion } from 'framer-motion'
 import CarCard from '../../components/CarCard'
 
 const fetcher = (url: string) => fetch(url).then(r => r.json())
@@ -13,8 +14,18 @@ export default function VehiclesPage() {
   const [transmission, setTransmission] = useState('')
   const [tags, setTags] = useState<string[]>([])
 
+  const theme = {
+    primary: "#2563eb",
+    secondary: "#3b82f6",
+    accent: "#60a5fa",
+    background: "#f8fafc",
+    border: "#dbeafe",
+    textPrimary: "#1e293b",
+    textSecondary: "#64748b",
+  }
+
   // tag options
-  const tagOptions = ['AC', 'Automatic', '5 seats', '7 seats', 'Low Mileage']
+  const tagOptions = ['AC', 'Automatic', '5 Seats', '7 Seats', 'Low Mileage', 'Premium', 'SUV', 'Economy']
 
   const query = useMemo(() => {
     const params = new URLSearchParams()
@@ -27,7 +38,7 @@ export default function VehiclesPage() {
     return `/api/vehicles?${params.toString()}`
   }, [page, pageSize, sort, fuelType, transmission, tags])
 
-  const { data, error, mutate } = useSWR(query, fetcher, { revalidateOnFocus: false })
+  const { data, error, mutate, isLoading } = useSWR(query, fetcher, { revalidateOnFocus: false })
 
   useEffect(() => {
     // reset page when filters change
@@ -38,96 +49,426 @@ export default function VehiclesPage() {
 
   const vehicles = data?.data || []
   const total = data?.total || 0
+  const totalPages = Math.ceil(total / pageSize)
 
   const toggleTag = (t: string) => {
     setTags(prev => prev.includes(t) ? prev.filter(x => x !== t) : [...prev, t])
   }
 
+  const handlePageChange = (newPage: number) => {
+    if (newPage >= 1 && newPage <= totalPages) {
+      setPage(newPage)
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
+  }
+
+  const clearFilters = () => {
+    setSort('')
+    setFuelType('')
+    setTransmission('')
+    setTags([])
+    setPage(1)
+    mutate()
+  }
+
   return (
-    <div className="max-w-6xl mx-auto px-4 py-8">
-      <h1 className="text-2xl font-semibold mb-4">All Vehicles</h1>
+    <div className="min-h-screen bg-white">
+      {/* Hero Section */}
+      <div className="relative bg-gradient-to-br from-blue-50 via-white to-white py-10 md:py-16">
+        <div className="absolute inset-0 bg-white/50" />
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center">
+            <motion.div
+              initial={{ scale: 0 }}
+              animate={{ scale: 1 }}
+              transition={{ duration: 0.5, delay: 0.2 }}
+              className="inline-block px-4 py-2 rounded-full bg-blue-100 text-blue-600 font-semibold text-sm mb-4"
+            >
+              Explore Our Fleet
+            </motion.div>
+            
+            <motion.h1
+              initial={{ y: 20, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              transition={{ duration: 0.6, delay: 0.3 }}
+              className="text-4xl md:text-5xl lg:text-6xl font-bold mb-4"
+              style={{ color: theme.textPrimary }}
+            >
+              Our Vehicle <span style={{ color: theme.primary }}>Collection</span>
+            </motion.h1>
+            
+            <motion.p
+              initial={{ y: 20, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              transition={{ duration: 0.6, delay: 0.4 }}
+              className="text-xl text-gray-600 max-w-3xl mx-auto"
+            >
+              Discover the perfect vehicle for your journey. From economy cars to luxury SUVs, 
+              we have options for every need and budget.
+            </motion.p>
+          </div>
+        </div>
+      </div>
 
-      <div className="mb-6 grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="md:col-span-3">
-          {/* Filters */}
-          <div className="flex flex-col md:flex-row md:items-center md:gap-4">
-            <div>
-              <label className="text-sm block mb-1">Sort</label>
-              <select value={sort} onChange={(e) => setSort(e.target.value)} className="p-2 border rounded">
-                <option value="">Newest</option>
-                <option value="price_asc">Price: Low → High</option>
-                <option value="price_desc">Price: High → Low</option>
-              </select>
-            </div>
+      {/* Main Content */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Filter Section */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5 }}
+          className="mb-8"
+        >
+          <div className="bg-white rounded-2xl shadow-lg border border-gray-100 p-6">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+              {/* Filters Row */}
+              <div className="flex-1">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {/* Sort Filter */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      <span className="flex items-center gap-1">
+                        <span className="text-lg">↕️</span>
+                        Sort By
+                      </span>
+                    </label>
+                    <div className="relative">
+                      <select 
+                        value={sort} 
+                        onChange={(e) => setSort(e.target.value)}
+                        className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:outline-none transition-all bg-white appearance-none"
+                      >
+                        <option value="">Newest First</option>
+                        <option value="price_asc">Price: Low to High</option>
+                        <option value="price_desc">Price: High to Low</option>
+                        <option value="year_desc">Year: Newest</option>
+                        <option value="year_asc">Year: Oldest</option>
+                      </select>
+                      <div className="absolute right-3 top-3 text-gray-400 pointer-events-none">
+                        ▼
+                      </div>
+                    </div>
+                  </div>
 
-            <div>
-              <label className="text-sm block mb-1">Fuel</label>
-              <select value={fuelType} onChange={(e) => setFuelType(e.target.value)} className="p-2 border rounded">
-                <option value="">Any</option>
-                <option value="Petrol">Petrol</option>
-                <option value="Diesel">Diesel</option>
-                <option value="Hybrid">Hybrid</option>
-                <option value="Electric">Electric</option>
-              </select>
-            </div>
+                  {/* Fuel Type Filter */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      <span className="flex items-center gap-1">
+                        <span className="text-lg">⛽</span>
+                        Fuel Type
+                      </span>
+                    </label>
+                    <div className="relative">
+                      <select 
+                        value={fuelType} 
+                        onChange={(e) => setFuelType(e.target.value)}
+                        className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:outline-none transition-all bg-white appearance-none"
+                      >
+                        <option value="">All Fuel Types</option>
+                        <option value="Petrol">Petrol</option>
+                        <option value="Diesel">Diesel</option>
+                        <option value="Hybrid">Hybrid</option>
+                        <option value="Electric">Electric</option>
+                      </select>
+                      <div className="absolute right-3 top-3 text-gray-400 pointer-events-none">
+                        ▼
+                      </div>
+                    </div>
+                  </div>
 
-            <div>
-              <label className="text-sm block mb-1">Transmission</label>
-              <select value={transmission} onChange={(e) => setTransmission(e.target.value)} className="p-2 border rounded">
-                <option value="">Any</option>
-                <option value="Automatic">Automatic</option>
-                <option value="Manual">Manual</option>
-              </select>
-            </div>
+                  {/* Transmission Filter */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      <span className="flex items-center gap-1">
+                        <span className="text-lg">⚙️</span>
+                        Transmission
+                      </span>
+                    </label>
+                    <div className="relative">
+                      <select 
+                        value={transmission} 
+                        onChange={(e) => setTransmission(e.target.value)}
+                        className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:outline-none transition-all bg-white appearance-none"
+                      >
+                        <option value="">All Transmissions</option>
+                        <option value="Automatic">Automatic</option>
+                        <option value="Manual">Manual</option>
+                      </select>
+                      <div className="absolute right-3 top-3 text-gray-400 pointer-events-none">
+                        ▼
+                      </div>
+                    </div>
+                  </div>
+                </div>
 
-            <div className="mt-3 md:mt-0">
-              <label className="text-sm block mb-1">Tags</label>
-              <div className="flex gap-2 flex-wrap">
-                {tagOptions.map(t => (
-                  <button key={t} onClick={() => toggleTag(t)} className={`px-3 py-1 border rounded text-sm ${tags.includes(t) ? 'bg-brand-accent text-white' : 'bg-white'}`}>
-                    {t}
-                  </button>
-                ))}
+                {/* Tags Filter */}
+                <div className="mt-6">
+                  <label className="block text-sm font-medium text-gray-700 mb-3">
+                    <span className="flex items-center gap-1">
+                      <span className="text-lg">🏷️</span>
+                      Features
+                    </span>
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    {tagOptions.map(tag => (
+                      <motion.button
+                        key={tag}
+                        whileTap={{ scale: 0.95 }}
+                        onClick={() => toggleTag(tag)}
+                        className={`px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${
+                          tags.includes(tag)
+                            ? 'bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-md'
+                            : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                        }`}
+                      >
+                        {tag}
+                      </motion.button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Results & Reset */}
+              <div className="lg:w-64">
+                <div className="bg-gradient-to-br from-blue-50 to-cyan-50 rounded-xl p-5">
+                  <div className="text-center">
+                    <div className="text-3xl font-bold mb-1" style={{ color: theme.primary }}>
+                      {total}
+                    </div>
+                    <div className="text-gray-600 text-sm mb-4">
+                      Vehicle{total !== 1 ? 's' : ''} Available
+                    </div>
+                    
+                    {(sort || fuelType || transmission || tags.length > 0) && (
+                      <motion.button
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        onClick={clearFilters}
+                        className="w-full px-4 py-2.5 bg-white border-2 border-blue-600 text-blue-600 font-semibold rounded-lg hover:bg-blue-50 transition-all flex items-center justify-center gap-2"
+                      >
+                        <span>🔄</span>
+                        Clear All Filters
+                      </motion.button>
+                    )}
+                  </div>
+                </div>
               </div>
             </div>
           </div>
-        </div>
+        </motion.div>
 
-        <div className="md:col-span-1">
-          <div className="p-4 border rounded">
-            <div className="text-sm text-slate-600">Results</div>
-            <div className="text-xl font-bold">{total}</div>
-            <div className="mt-3">
-              <button onClick={() => { setSort(''); setFuelType(''); setTransmission(''); setTags([]); mutate() }} className="px-3 py-2 bg-slate-100 rounded">Reset</button>
-            </div>
+        {/* Loading State */}
+        {isLoading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {[...Array(6)].map((_, index) => (
+              <div key={index} className="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden animate-pulse">
+                <div className="h-48 bg-gray-200"></div>
+                <div className="p-6">
+                  <div className="h-6 bg-gray-200 rounded mb-3"></div>
+                  <div className="h-4 bg-gray-200 rounded w-2/3 mb-4"></div>
+                  <div className="flex justify-between items-center">
+                    <div className="h-8 bg-gray-200 rounded w-24"></div>
+                    <div className="h-10 bg-gray-200 rounded w-28"></div>
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
-        </div>
-      </div>
+        ) : error ? (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="text-center py-12"
+          >
+            <div className="text-5xl mb-4">😔</div>
+            <div className="text-red-500 font-medium mb-2">
+              Failed to load vehicles
+            </div>
+            <p className="text-gray-600 mb-6">
+              Please try refreshing the page or contact support if the problem persists.
+            </p>
+            <button
+              onClick={() => mutate()}
+              className="px-6 py-3 bg-gradient-to-r from-blue-600 to-cyan-600 text-white font-semibold rounded-xl hover:shadow-lg transition-all"
+            >
+              Try Again
+            </button>
+          </motion.div>
+        ) : vehicles.length > 0 ? (
+          <>
+            {/* Vehicles Grid */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.5 }}
+              className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-10"
+            >
+              {vehicles.map((car: any, index: number) => (
+                <motion.div
+                  key={car._id}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.4, delay: index * 0.1 }}
+                  whileHover={{ y: -5 }}
+                >
+                  <CarCard
+                    id={car._id}
+                    title={`${car.make} ${car.model}`}
+                    price={car.pricePerDay}
+                    image={car.imageUrl || `/placeholder-car.jpg`}
+                    shortDescription={car.shortDescription}
+                    tags={car.tags}
+                    year={car.year}
+                    mileage={car.mileage}
+                    fuelType={car.fuelType}
+                    transmission={car.transmission}
+                    seats={car.seats}
+                  />
+                </motion.div>
+              ))}
+            </motion.div>
 
-      {error && <div className="text-red-500">Failed to load vehicles</div>}
-
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {vehicles.length ? vehicles.map((c: any) => (
-          <CarCard
-            key={c._id}
-            id={c._id}
-            title={`${c.make} ${c.model}`}
-            price={c.pricePerDay}
-            image={c.imageUrl || `/placeholder-car.jpg`}
-            shortDescription={c.shortDescription}
-            tags={c.tags}
-          />
-        )) : (
-          <div className="text-slate-600">No vehicles available yet.</div>
-        )}
-      </div>
-
-      <div className="mt-6 flex justify-center">
-        {vehicles.length > 0 && (page * pageSize) < total ? (
-          <button onClick={() => setPage(p => p + 1)} className="px-4 py-2 bg-brand-accent text-white rounded">Load more</button>
+            {/* Pagination */}
+            {totalPages > 1 && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ delay: 0.3 }}
+                className="mt-8 flex flex-col sm:flex-row items-center justify-between gap-4"
+              >
+                <div className="text-sm text-gray-600">
+                  Showing {((page - 1) * pageSize) + 1} to {Math.min(page * pageSize, total)} of {total} vehicles
+                </div>
+                
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => handlePageChange(page - 1)}
+                    disabled={page === 1}
+                    className={`px-4 py-2 border rounded-lg transition-colors flex items-center gap-1 ${
+                      page === 1
+                        ? 'border-gray-200 text-gray-400 cursor-not-allowed'
+                        : 'border-gray-300 text-gray-700 hover:bg-gray-50'
+                    }`}
+                  >
+                    ← Previous
+                  </button>
+                  
+                  <div className="flex items-center gap-1">
+                    {/* Show first page */}
+                    {page > 2 && (
+                      <button
+                        onClick={() => handlePageChange(1)}
+                        className="px-3 py-1 border border-gray-300 text-gray-700 rounded hover:bg-gray-50"
+                      >
+                        1
+                      </button>
+                    )}
+                    
+                    {/* Show ellipsis if needed */}
+                    {page > 3 && <span className="text-gray-400">...</span>}
+                    
+                    {/* Show pages around current page */}
+                    {[
+                      page - 1,
+                      page,
+                      page + 1
+                    ]
+                      .filter(p => p >= 1 && p <= totalPages)
+                      .map(p => (
+                        <button
+                          key={p}
+                          onClick={() => handlePageChange(p)}
+                          className={`px-3 py-1 border rounded transition-colors ${
+                            page === p
+                              ? 'bg-blue-600 text-white border-blue-600'
+                              : 'border-gray-300 text-gray-700 hover:bg-gray-50'
+                          }`}
+                        >
+                          {p}
+                        </button>
+                      ))}
+                    
+                    {/* Show ellipsis if needed */}
+                    {page < totalPages - 2 && <span className="text-gray-400">...</span>}
+                    
+                    {/* Show last page */}
+                    {page < totalPages - 1 && (
+                      <button
+                        onClick={() => handlePageChange(totalPages)}
+                        className="px-3 py-1 border border-gray-300 text-gray-700 rounded hover:bg-gray-50"
+                      >
+                        {totalPages}
+                      </button>
+                    )}
+                  </div>
+                  
+                  <button
+                    onClick={() => handlePageChange(page + 1)}
+                    disabled={page === totalPages}
+                    className={`px-4 py-2 border rounded-lg transition-colors flex items-center gap-1 ${
+                      page === totalPages
+                        ? 'border-gray-200 text-gray-400 cursor-not-allowed'
+                        : 'border-gray-300 text-gray-700 hover:bg-gray-50'
+                    }`}
+                  >
+                    Next →
+                  </button>
+                </div>
+              </motion.div>
+            )}
+          </>
         ) : (
-          (total === 0) ? null : <div className="text-sm text-slate-500">End of results</div>
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="text-center py-16 bg-white rounded-2xl shadow-lg border border-gray-100"
+          >
+            <div className="text-5xl mb-4">🚗</div>
+            <h3 className="text-2xl font-bold mb-3" style={{ color: theme.textPrimary }}>
+              No Vehicles Found
+            </h3>
+            <p className="text-gray-600 mb-6 max-w-md mx-auto">
+              We couldn't find any vehicles matching your filters. Try adjusting your search criteria.
+            </p>
+            <button
+              onClick={clearFilters}
+              className="px-6 py-3 bg-gradient-to-r from-blue-600 to-cyan-600 text-white font-semibold rounded-xl hover:shadow-lg transition-all"
+            >
+              Show All Vehicles
+            </button>
+          </motion.div>
         )}
+
+        {/* Stats Bar */}
+        <motion.div
+          initial={{ opacity: 0, y: 40 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6 }}
+          viewport={{ once: true }}
+          className="mt-16 bg-gradient-to-r from-blue-50 to-cyan-50 rounded-2xl p-8"
+        >
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+            {[
+              { label: 'Well-Maintained', description: 'Regular servicing', symbol: '🔧' },
+              { label: 'Full Insurance', description: 'Comprehensive coverage', symbol: '🛡️' },
+              { label: '24/7 Support', description: 'Always here to help', symbol: '📞' },
+              { label: 'Best Prices', description: 'Price match guarantee', symbol: '💰' },
+            ].map((stat, index) => (
+              <motion.div
+                key={stat.label}
+                initial={{ scale: 0.8, opacity: 0 }}
+                whileInView={{ scale: 1, opacity: 1 }}
+                transition={{ duration: 0.5, delay: index * 0.1 }}
+                viewport={{ once: true }}
+                className="text-center"
+              >
+                <div className="text-3xl mb-3">{stat.symbol}</div>
+                <div className="font-semibold text-gray-800">{stat.label}</div>
+                <div className="text-sm text-gray-600 mt-1">{stat.description}</div>
+              </motion.div>
+            ))}
+          </div>
+        </motion.div>
       </div>
     </div>
   )

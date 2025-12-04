@@ -46,7 +46,7 @@ export default function HomePage() {
           whileInView={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6 }}
           viewport={{ once: true, margin: "-100px" }}
-          className="mt-8 md:mt-12"
+          className="mt-6 md:mt-10"
         >
           <Stats />
         </motion.section>
@@ -57,17 +57,17 @@ export default function HomePage() {
           whileInView={{ opacity: 1 }}
           transition={{ duration: 0.6 }}
           viewport={{ once: true }}
-          className="mt-16 md:mt-20 px-4 sm:px-6 lg:px-8"
+          className="mt-14 md:mt-16 px-4 sm:px-6 lg:px-8"
           id="vehicles"
         >
           <div className="max-w-7xl mx-auto">
-            <div className="text-center mb-10">
+            <div className="text-center mb-8">
               <motion.div
                 initial={{ y: 20, opacity: 0 }}
                 whileInView={{ y: 0, opacity: 1 }}
                 transition={{ duration: 0.5 }}
                 viewport={{ once: true }}
-                className="inline-block px-4 py-2 rounded-full bg-blue-100 text-blue-600 font-semibold text-sm mb-4"
+                className="inline-block px-4 py-2 rounded-full bg-blue-100 text-blue-600 font-semibold text-sm mb-3"
               >
                 Premium Selection
               </motion.div>
@@ -76,7 +76,7 @@ export default function HomePage() {
                 whileInView={{ y: 0, opacity: 1 }}
                 transition={{ duration: 0.5, delay: 0.1 }}
                 viewport={{ once: true }}
-                className="text-4xl md:text-5xl font-bold mb-4"
+                className="text-3xl md:text-4xl font-bold mb-3"
                 style={{ color: theme.textPrimary }}
               >
                 Featured <span style={{ color: theme.primary }}>Cars</span>
@@ -101,7 +101,7 @@ export default function HomePage() {
           whileInView={{ opacity: 1 }}
           transition={{ duration: 0.6 }}
           viewport={{ once: true }}
-          className="mt-20 px-4 sm:px-6 lg:px-8"
+          className="mt-16 px-4 sm:px-6 lg:px-8"
         >
           <div className="max-w-7xl mx-auto">
             <WhyChooseUs />
@@ -114,16 +114,16 @@ export default function HomePage() {
           whileInView={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6 }}
           viewport={{ once: true }}
-          className="mt-20 px-4 sm:px-6 lg:px-8"
+          className="mt-8 px-4 sm:px-6 lg:px-8"
         >
           <div className="max-w-7xl mx-auto">
-            <div className="text-center mb-10">
+            <div className="text-center mb-8">
               <motion.div
                 initial={{ y: 20, opacity: 0 }}
                 whileInView={{ y: 0, opacity: 1 }}
                 transition={{ duration: 0.5 }}
                 viewport={{ once: true }}
-                className="inline-block px-4 py-2 rounded-full bg-blue-100 text-blue-600 font-semibold text-sm mb-4"
+                className="inline-block px-4 py-2 rounded-full bg-blue-100 text-blue-600 font-semibold text-sm mb-3"
               >
                 Get Started
               </motion.div>
@@ -132,7 +132,7 @@ export default function HomePage() {
                 whileInView={{ y: 0, opacity: 1 }}
                 transition={{ duration: 0.5, delay: 0.1 }}
                 viewport={{ once: true }}
-                className="text-4xl md:text-5xl font-bold mb-4"
+                className="text-3xl md:text-4xl font-bold mb-3"
                 style={{ color: theme.textPrimary }}
               >
                 Required <span style={{ color: theme.primary }}>Documents</span>
@@ -157,16 +157,16 @@ export default function HomePage() {
           whileInView={{ opacity: 1 }}
           transition={{ duration: 0.6 }}
           viewport={{ once: true }}
-          className="mt-20 px-4 sm:px-6 lg:px-8"
+          className="mt-16 px-4 sm:px-6 lg:px-8"
         >
           <div className="max-w-7xl mx-auto">
-            <div className="text-center mb-10">
+            <div className="text-center mb-8">
               <motion.div
                 initial={{ y: 20, opacity: 0 }}
                 whileInView={{ y: 0, opacity: 1 }}
                 transition={{ duration: 0.5 }}
                 viewport={{ once: true }}
-                className="inline-block px-4 py-2 rounded-full bg-blue-100 text-blue-600 font-semibold text-sm mb-4"
+                className="inline-block px-4 py-2 rounded-full bg-blue-100 text-blue-600 font-semibold text-sm mb-3"
               >
                 Testimonials
               </motion.div>
@@ -175,7 +175,7 @@ export default function HomePage() {
                 whileInView={{ y: 0, opacity: 1 }}
                 transition={{ duration: 0.5, delay: 0.1 }}
                 viewport={{ once: true }}
-                className="text-4xl md:text-5xl font-bold mb-4"
+                className="text-3xl md:text-4xl font-bold mb-3"
                 style={{ color: theme.textPrimary }}
               >
                 Customer <span style={{ color: theme.primary }}>Reviews</span>
@@ -200,16 +200,16 @@ export default function HomePage() {
           whileInView={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6 }}
           viewport={{ once: true }}
-          className="mt-20 px-4 sm:px-6 lg:px-8"
+          className="mt-16 px-4 sm:px-6 lg:px-8"
         >
           <div className="max-w-7xl mx-auto">
-            <div className="bg-gradient-to-r from-blue-600 to-cyan-600 rounded-3xl p-8 md:p-12 text-center text-white shadow-2xl">
+            <div className="bg-gradient-to-r from-blue-600 to-cyan-600 rounded-3xl p-6 md:p-10 text-center text-white shadow-2xl">
               <motion.h2
                 initial={{ scale: 0.9, opacity: 0 }}
                 whileInView={{ scale: 1, opacity: 1 }}
                 transition={{ duration: 0.6 }}
                 viewport={{ once: true }}
-                className="text-3xl md:text-4xl font-bold mb-4"
+                className="text-2xl md:text-3xl font-bold mb-3"
               >
                 Ready to Hit the Road?
               </motion.h2>
@@ -218,13 +218,13 @@ export default function HomePage() {
                 whileInView={{ y: 0, opacity: 1 }}
                 transition={{ duration: 0.6, delay: 0.2 }}
                 viewport={{ once: true }}
-                className="text-xl mb-8 text-blue-100 max-w-2xl mx-auto"
+                className="text-lg mb-6 text-blue-100 max-w-2xl mx-auto"
               >
                 Book your perfect car in just a few clicks. No hidden fees, no hassle.
               </motion.p>
-              <div className="flex flex-col sm:flex-row gap-4 justify-center">
-                <Link href="/vehicles" className="px-8 py-4 bg-white text-blue-600 font-bold rounded-xl hover:shadow-2xl transition-all">Browse All Vehicles</Link>
-                <Link href="/contact" className="px-8 py-4 bg-transparent border-2 border-white text-white font-bold rounded-xl hover:bg-white/10 transition-all">Contact Our Team</Link>
+              <div className="flex flex-col sm:flex-row gap-3 justify-center">
+                <Link href="/vehicles" className="px-6 py-3 bg-white text-blue-600 font-bold rounded-lg hover:shadow-xl transition-all">Browse All Vehicles</Link>
+                <Link href="/contact" className="px-6 py-3 bg-transparent border-2 border-white text-white font-bold rounded-lg hover:bg-white/10 transition-all">Contact Our Team</Link>
               </div>
             </div>
           </div>
@@ -236,16 +236,16 @@ export default function HomePage() {
           whileInView={{ opacity: 1 }}
           transition={{ duration: 0.6 }}
           viewport={{ once: true }}
-          className="mt-20 px-4 sm:px-6 lg:px-8"
+          className="mt-16 px-4 sm:px-6 lg:px-8 pb-8"
         >
-          <div className="max-w-7xl mx-auto border-t border-gray-100 pt-8">
+          <div className="max-w-7xl mx-auto border-t border-gray-100 pt-6">
             <div className="text-center">
-              <div className="inline-flex items-center gap-2 px-6 py-3 bg-blue-50 rounded-full mb-4">
-                <div className="w-3 h-3 rounded-full bg-green-500 animate-pulse"></div>
-                <span className="text-gray-600">Live Support Available 24/7</span>
+              <div className="inline-flex items-center gap-2 px-5 py-2 bg-blue-50 rounded-full mb-3">
+                <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
+                <span className="text-gray-600 text-sm">Live Support Available 24/7</span>
               </div>
-              <p className="text-gray-500">
-                © 2010-2024 CarRental. All rights reserved. | 
+              <p className="text-gray-500 text-sm">
+                © 2025 Uzair. Powered by innovation. All Rights Reserved. | 
                 <span className="mx-2">•</span>
                 Best Price Guarantee
                 <span className="mx-2">•</span>
