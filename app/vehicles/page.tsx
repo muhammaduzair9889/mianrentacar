@@ -73,8 +73,8 @@ export default function VehiclesPage() {
 
   return (
     <div className="min-h-screen bg-white">
-      {/* Hero Section */}
-      <div className="relative bg-gradient-to-br from-blue-50 via-white to-white py-10 md:py-16">
+      {/* Hero Section - REDUCED GAP */}
+      <div className="relative bg-gradient-to-br from-blue-50 via-white to-white py-6 md:py-8"> {/* Changed from py-10 md:py-16 */}
         <div className="absolute inset-0 bg-white/50" />
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center">
@@ -82,7 +82,7 @@ export default function VehiclesPage() {
               initial={{ scale: 0 }}
               animate={{ scale: 1 }}
               transition={{ duration: 0.5, delay: 0.2 }}
-              className="inline-block px-4 py-2 rounded-full bg-blue-100 text-blue-600 font-semibold text-sm mb-4"
+              className="inline-block px-4 py-2 rounded-full bg-blue-100 text-blue-600 font-semibold text-sm mb-2" //{/* Reduced mb-4 to mb-2 */}
             >
               Explore Our Fleet
             </motion.div>
@@ -91,7 +91,7 @@ export default function VehiclesPage() {
               initial={{ y: 20, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
               transition={{ duration: 0.6, delay: 0.3 }}
-              className="text-4xl md:text-5xl lg:text-6xl font-bold mb-4"
+              className="text-3xl md:text-4xl lg:text-5xl font-bold mb-2" //{/* Changed text size and reduced mb-4 to mb-2 */}
               style={{ color: theme.textPrimary }}
             >
               Our Vehicle <span style={{ color: theme.primary }}>Collection</span>
@@ -101,7 +101,7 @@ export default function VehiclesPage() {
               initial={{ y: 20, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
               transition={{ duration: 0.6, delay: 0.4 }}
-              className="text-xl text-gray-600 max-w-3xl mx-auto"
+              className="text-lg text-gray-600 max-w-3xl mx-auto" //{/* Changed from text-xl to text-lg */}
             >
               Discover the perfect vehicle for your journey. From economy cars to luxury SUVs, 
               we have options for every need and budget.
@@ -110,14 +110,14 @@ export default function VehiclesPage() {
         </div>
       </div>
 
-      {/* Main Content */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      {/* Main Content - REDUCED TOP PADDING */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4"> {/* Changed from py-8 to py-4 */}
         {/* Filter Section */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5 }}
-          className="mb-8"
+          className="mb-6" //{/* Reduced from mb-8 to mb-6 */}
         >
           <div className="bg-white rounded-2xl shadow-lg border border-gray-100 p-6">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
@@ -202,8 +202,8 @@ export default function VehiclesPage() {
                 </div>
 
                 {/* Tags Filter */}
-                <div className="mt-6">
-                  <label className="block text-sm font-medium text-gray-700 mb-3">
+                <div className="mt-4"> {/* Reduced from mt-6 to mt-4 */}
+                  <label className="block text-sm font-medium text-gray-700 mb-2"> {/* Reduced from mb-3 to mb-2 */}
                     <span className="flex items-center gap-1">
                       <span className="text-lg">🏷️</span>
                       Features
@@ -215,7 +215,7 @@ export default function VehiclesPage() {
                         key={tag}
                         whileTap={{ scale: 0.95 }}
                         onClick={() => toggleTag(tag)}
-                        className={`px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${
+                        className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all duration-200 ${
                           tags.includes(tag)
                             ? 'bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-md'
                             : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
@@ -301,7 +301,7 @@ export default function VehiclesPage() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ duration: 0.5 }}
-              className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-10"
+              className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8" //{/* Reduced from mb-10 to mb-8 */}
             >
               {vehicles.map((car: any, index: number) => (
                 <motion.div
@@ -334,7 +334,7 @@ export default function VehiclesPage() {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ delay: 0.3 }}
-                className="mt-8 flex flex-col sm:flex-row items-center justify-between gap-4"
+                className="mt-6 flex flex-col sm:flex-row items-center justify-between gap-4" //{/* Reduced from mt-8 to mt-6 */}
               >
                 <div className="text-sm text-gray-600">
                   Showing {((page - 1) * pageSize) + 1} to {Math.min(page * pageSize, total)} of {total} vehicles
@@ -421,7 +421,7 @@ export default function VehiclesPage() {
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            className="text-center py-16 bg-white rounded-2xl shadow-lg border border-gray-100"
+            className="text-center py-12 bg-white rounded-2xl shadow-lg border border-gray-100" //{/* Reduced from py-16 to py-12 */}
           >
             <div className="text-5xl mb-4">🚗</div>
             <h3 className="text-2xl font-bold mb-3" style={{ color: theme.textPrimary }}>
@@ -445,7 +445,7 @@ export default function VehiclesPage() {
           whileInView={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6 }}
           viewport={{ once: true }}
-          className="mt-16 bg-gradient-to-r from-blue-50 to-cyan-50 rounded-2xl p-8"
+          className="mt-12 bg-gradient-to-r from-blue-50 to-cyan-50 rounded-2xl p-6" //{/* Reduced from mt-16 to mt-12 and p-8 to p-6 */}
         >
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
             {[

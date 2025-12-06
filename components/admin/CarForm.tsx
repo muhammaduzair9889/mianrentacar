@@ -1,6 +1,43 @@
 import { useForm } from 'react-hook-form'
 import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
+import React from 'react'
+
+// Define proper types
+interface VehicleImage {
+  url: string
+  publicId: string
+  isPrimary: boolean
+}
+
+interface VehicleFormData {
+  name: string
+  make: string
+  model: string
+  year: number
+  shortDescription: string
+  description: string
+  damageNotes: string
+  pricePerDay: number
+  rentPerDay: number
+  rentPerWeek: number
+  rentPerMonth: number
+  imageUrl: string
+  imagePublicId: string
+  images: VehicleImage[]
+  tags: string[]
+  features: string[]
+  fuelType: string
+  transmission: string
+  seats: number
+  ac: boolean
+  isAvailable: boolean
+  phoneNumber: string
+  whatsappNumber: string
+  engineCapacity: string
+  mileage: string
+  color: string
+}
 
 export default function CarForm({ car = {}, onSaved, onUpdated, onCancel }: any) {
   const { register, handleSubmit, setValue, watch, formState: { errors, isDirty } } = useForm({ 
@@ -8,11 +45,22 @@ export default function CarForm({ car = {}, onSaved, onUpdated, onCancel }: any)
     mode: 'onChange'
   })
   const [uploading, setUploading] = useState(false)
-  const [imageUrl, setImageUrl] = useState(car.imageUrl || '')
+  const [mainImageUrl, setMainImageUrl] = useState(car.imageUrl || '')
+  const [additionalImages, setAdditionalImages] = useState<VehicleImage[]>(
+    // Convert existing images to proper format
+    Array.isArray(car.images) 
+      ? car.images.map((img: any, index: number) => ({
+          url: img.url || img,
+          publicId: img.publicId || '',
+          isPrimary: img.isPrimary || index === 0
+        }))
+      : []
+  )
   const [featureInput, setFeatureInput] = useState('')
   const [activeTab, setActiveTab] = useState('basic')
   const features = watch('features') || []
   const [saving, setSaving] = useState(false)
+  const [urlInput, setUrlInput] = useState('') // Separate state for URL input
 
   // Colors matching our theme
   const theme = {
@@ -25,13 +73,25 @@ export default function CarForm({ car = {}, onSaved, onUpdated, onCancel }: any)
     textSecondary: "#64748b",
   }
 
+  // Update form values when images change - FIXED
   useEffect(() => {
-    setValue('imageUrl', imageUrl)
-  }, [imageUrl, setValue])
+    // Set main image URL from primary image
+    const primaryImage = additionalImages.find(img => img.isPrimary)
+    if (primaryImage) {
+      setMainImageUrl(primaryImage.url)
+      setValue('imageUrl', primaryImage.url)
+      setValue('imagePublicId', primaryImage.publicId)
+    }
+    
+    // IMPORTANT: Set images array in form as a proper array
+    setValue('images', additionalImages, { shouldValidate: true, shouldDirty: true })
+  }, [additionalImages, setValue])
 
-  // ensure features field exists
+  // Ensure features field exists
   useEffect(() => {
-    if (!Array.isArray(car.features) && !watch('features')) setValue('features', car.features || [])
+    if (!Array.isArray(car.features) && !watch('features')) {
+      setValue('features', car.features || [])
+    }
   }, [car.features, setValue, watch])
 
   const addFeature = () => {
@@ -48,7 +108,8 @@ export default function CarForm({ car = {}, onSaved, onUpdated, onCancel }: any)
     setValue('features', next)
   }
 
-  const handleFile = async (file: File | null) => {
+  // FIXED: Upload single file
+  const handleFile = async (file: File | null, isMainImage: boolean = true) => {
     if (!file) return
     setUploading(true)
     try {
@@ -56,9 +117,28 @@ export default function CarForm({ car = {}, onSaved, onUpdated, onCancel }: any)
       fd.append('file', file)
       const res = await fetch('/api/upload/cloudinary', { method: 'POST', body: fd })
       const json = await res.json()
+      
       if (res.ok && json.success && json.data?.secure_url) {
-        setImageUrl(json.data.secure_url)
-        setValue('imageUrl', json.data.secure_url)
+        const imageData: VehicleImage = {
+          url: json.data.secure_url,
+          publicId: json.data.public_id || '',
+          isPrimary: isMainImage
+        }
+        
+        if (isMainImage) {
+          // If setting as main image, update all images to ensure only one is primary
+          setAdditionalImages(prev => {
+            // Mark all existing images as not primary
+            const updatedPrev = prev.map(img => ({ ...img, isPrimary: false }))
+            return [imageData, ...updatedPrev]
+          })
+        } else {
+          // For additional images, add to the end with isPrimary: false
+          setAdditionalImages(prev => [...prev, { ...imageData, isPrimary: false }])
+        }
+        
+        // DEBUG: Log the current state
+        console.log('Image uploaded, current images:', additionalImages.length + 1)
       } else {
         const errorMsg = json?.message || 'Upload failed'
         alert(errorMsg)
@@ -70,38 +150,256 @@ export default function CarForm({ car = {}, onSaved, onUpdated, onCancel }: any)
     }
   }
 
+  // 🚨 CRITICAL FIX #1: Changed parameter type from FileList to File[]
+  const handleMultipleFiles = async (files: File[]) => {
+    if (!files || files.length === 0) return
+    setUploading(true)
+    
+    try {
+      const uploadedImages: VehicleImage[] = []
+      
+      // Upload all files first
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i]
+        const fd = new FormData()
+        fd.append('file', file)
+        
+        const res = await fetch('/api/upload/cloudinary', { 
+          method: 'POST', 
+          body: fd 
+        })
+        const json = await res.json()
+        
+        if (res.ok && json.success && json.data?.secure_url) {
+          uploadedImages.push({
+            url: json.data.secure_url,
+            publicId: json.data.public_id || '',
+            isPrimary: i === 0 && additionalImages.length === 0 // First image is primary only if no existing images
+          })
+        }
+      }
+      
+      if (uploadedImages.length > 0) {
+        // Update state with all uploaded images
+        setAdditionalImages(prev => {
+          const newImages = [...prev, ...uploadedImages]
+          console.log('Total images after upload:', newImages.length)
+          return newImages
+        })
+      }
+    } catch (err: any) {
+      alert(`Upload error: ${err.message}`)
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  const removeAdditionalImage = (index: number) => {
+    const newImages = [...additionalImages]
+    const removedImage = newImages[index]
+    
+    // If removing primary image and there are other images, set a new primary
+    if (removedImage.isPrimary && newImages.length > 1) {
+      const newPrimaryIndex = index === 0 ? 1 : 0
+      newImages[newPrimaryIndex].isPrimary = true
+    }
+    
+    newImages.splice(index, 1)
+    setAdditionalImages(newImages)
+  }
+
+  const setImageAsPrimary = (index: number) => {
+    setAdditionalImages(prev =>
+      prev.map((img, i) => ({
+        ...img,
+        isPrimary: i === index
+      }))
+    )
+  }
+
+  // FIXED: Add URL from input field
+  const handleAddUrl = () => {
+    const url = urlInput.trim()
+    if (!url) {
+      alert('Please enter a valid URL')
+      return
+    }
+    
+    // Check if URL already exists
+    if (additionalImages.some(img => img.url === url)) {
+      alert('This URL is already added')
+      return
+    }
+    
+    // Add new image from URL
+    const newImage: VehicleImage = {
+      url: url,
+      publicId: '', // No publicId for manual URLs
+      isPrimary: additionalImages.length === 0 // Primary if first image
+    }
+    
+    setAdditionalImages(prev => [...prev, newImage])
+    setUrlInput('') // Clear input
+    
+    // If this is the first image, set it as main
+    if (additionalImages.length === 0) {
+      setMainImageUrl(url)
+    }
+  }
+
+  // 🚨 CRITICAL FIX #2: Safe payload cleaner
+  const safeCleanPayload = (obj: any) => {
+    const cleaned = { ...obj }
+    // Only remove undefined/null from TOP LEVEL, NEVER nested objects
+    for (const key in cleaned) {
+      if (cleaned[key] === undefined || cleaned[key] === null) {
+        delete cleaned[key]
+      }
+    }
+    return cleaned
+  }
+
+  // ========== CRITICAL FIX #3: Form submission ==========
   const onSubmit = async (data: any) => {
-    // align pricePerDay and rentPerDay
-    if (!data.rentPerDay && data.pricePerDay) data.rentPerDay = data.pricePerDay
-    if (!data.pricePerDay && data.rentPerDay) data.pricePerDay = data.rentPerDay
-    const payload = { ...data, imageUrl }
+    console.log('🚀 Submitting form:', {
+      formData: data,
+      additionalImagesCount: additionalImages.length,
+      additionalImages: additionalImages.map((img, i) => `${i + 1}: ${img.url} (primary: ${img.isPrimary})`)
+    })
+    
+    // Ensure we have at least one image
+    if (additionalImages.length === 0) {
+      alert('Please add at least one image')
+      return
+    }
+    
+    // CRITICAL: Prepare images array properly
+    const formattedImages = additionalImages.map(img => ({
+      url: img.url,
+      publicId: img.publicId || '',
+      isPrimary: Boolean(img.isPrimary)
+    }))
+    
+    // Ensure at least one image is primary
+    if (!formattedImages.some(img => img.isPrimary) && formattedImages.length > 0) {
+      formattedImages[0].isPrimary = true
+    }
+    
+    // Get primary image
+    const primaryImage = formattedImages.find(img => img.isPrimary) || formattedImages[0]
+    
+    // Prepare the payload - USING SAFE CLEANER
+    const payload = {
+      ...data,
+      // CRITICAL: Send images array - THIS WILL NOW STAY INTACT
+      images: formattedImages,
+      // Backward compatibility fields
+      imageUrl: primaryImage?.url || '',
+      imagePublicId: primaryImage?.publicId || '',
+      // Ensure required fields
+      isAvailable: data.isAvailable !== undefined ? Boolean(data.isAvailable) : true,
+      rentPerDay: Number(data.rentPerDay) || Number(data.pricePerDay) || 0,
+      pricePerDay: Number(data.pricePerDay) || Number(data.rentPerDay) || 0,
+      year: Number(data.year) || new Date().getFullYear(),
+      seats: Number(data.seats) || 5,
+      ac: data.ac === 'true' || data.ac === true || true,
+      // Ensure arrays
+      tags: Array.isArray(data.tags) ? data.tags : [],
+      features: Array.isArray(data.features) ? data.features : []
+    }
+    
+    // 🚨 USE SAFE CLEANER INSTEAD OF DESTRUCTIVE CLEANUP
+    const finalPayload = safeCleanPayload(payload)
+    
+    console.log('📤 FINAL PAYLOAD SENT:', {
+      imagesCount: finalPayload.images?.length || 0,
+      images: finalPayload.images?.map((img: any, i: number) => `${i + 1}: ${img.url} (primary: ${img.isPrimary})`) || 'NO IMAGES!',
+      imageUrl: finalPayload.imageUrl,
+      payloadKeys: Object.keys(finalPayload)
+    })
+    
+    // CRITICAL VALIDATION: Ensure images array exists
+    if (!finalPayload.images || !Array.isArray(finalPayload.images) || finalPayload.images.length === 0) {
+      console.error('❌ IMAGES ARRAY IS MISSING OR EMPTY! Fixing...')
+      finalPayload.images = formattedImages
+    }
     
     setSaving(true)
     try {
       const url = car && car._id ? `/api/admin/cars/${car._id}` : '/api/admin/cars'
       const method = car && car._id ? 'PUT' : 'POST'
+      console.log(`📞 Making ${method} request to: ${url}`)
+      console.log('📦 Payload images:', finalPayload.images.length, 'images')
+      
       const res = await fetch(url, {
         method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        headers: { 
+          'Content-Type': 'application/json',
+          'Accept': 'application/json'
+        },
+        // 🚨 USE finalPayload, NOT payload
+        body: JSON.stringify(finalPayload)
       })
+      
       const json = await res.json()
+      console.log('📥 API response:', {
+        success: json.success,
+        message: json.message,
+        data: json.data ? {
+          id: json.data._id,
+          imagesCount: json.data.images?.length || 0
+        } : 'no data'
+      })
+      
       if (res.ok && json.success) {
+        console.log('✅ Vehicle saved successfully!')
         if (car._id) {
-          onUpdated && onUpdated()
+          onUpdated && onUpdated(json.data)
         } else {
-          onSaved && onSaved()
+          onSaved && onSaved(json.data)
         }
       } else {
         const errorMsg = json?.message || 'Save failed'
-        alert(errorMsg)
+        console.error('❌ Save failed:', errorMsg)
+        alert(`Save failed: ${errorMsg}`)
       }
     } catch (err: any) {
+      console.error('❌ Save error:', err)
       alert(`Save error: ${err.message}`)
     } finally {
       setSaving(false)
     }
   }
+
+  // Initialize from existing car data
+  useEffect(() => {
+    if (car && car._id) {
+      console.log('📥 Loading car data:', {
+        id: car._id,
+        name: car.name,
+        imagesCount: car.images?.length || 0
+      })
+      
+      // Load existing images
+      if (car.images && Array.isArray(car.images)) {
+        const loadedImages = car.images.map((img: any, index: number) => ({
+          url: img.url || img,
+          publicId: img.publicId || '',
+          isPrimary: Boolean(img.isPrimary) || index === 0
+        }))
+        console.log('✅ Loaded images:', loadedImages.length, 'images')
+        setAdditionalImages(loadedImages)
+      } else if (car.imageUrl) {
+        // Fallback for old data
+        console.log('⚠️ Using single image for backward compatibility')
+        setAdditionalImages([{
+          url: car.imageUrl,
+          publicId: car.imagePublicId || '',
+          isPrimary: true
+        }])
+      }
+    }
+  }, [car])
 
   const tabs = [
     { id: 'basic', label: 'Basic Info', icon: '📝' },
@@ -803,7 +1101,7 @@ export default function CarForm({ car = {}, onSaved, onUpdated, onCancel }: any)
             </motion.div>
           )}
 
-          {/* Media Tab */}
+          {/* Media Tab - COMPLETELY FIXED */}
           {activeTab === 'media' && (
             <motion.div
               initial={{ opacity: 0, x: -20 }}
@@ -819,26 +1117,50 @@ export default function CarForm({ car = {}, onSaved, onUpdated, onCancel }: any)
                   Vehicle Media
                 </h3>
                 
-                {/* Image Upload Section */}
-                <div className="space-y-4">
+                {/* Debug Info */}
+                <div className="mb-4 p-3 rounded-lg bg-blue-50 border border-blue-100">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium text-blue-700">
+                      Currently have {additionalImages.length} image{additionalImages.length !== 1 ? 's' : ''}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => console.log('Images state:', additionalImages)}
+                      className="text-xs px-2 py-1 bg-blue-100 text-blue-600 rounded"
+                    >
+                      Debug
+                    </button>
+                  </div>
+                </div>
+                
+                {/* All Images Section */}
+                <div className="space-y-6">
+                  {/* Multiple Images Upload */}
                   <div>
                     <label className="block text-sm font-medium mb-2" style={{ color: theme.textPrimary }}>
-                      Upload Image
+                      Upload Multiple Images
                     </label>
-                    <div className="border-2 border-dashed rounded-xl p-8 text-center hover:border-blue-400 transition-colors"
+                    <div className="border-2 border-dashed rounded-xl p-6 text-center hover:border-blue-400 transition-colors"
                       style={{ 
                         borderColor: theme.border,
                         backgroundColor: theme.background
                       }}>
                       <input
                         type="file"
-                        onChange={(e) => handleFile(e.target.files?.[0] ?? null)}
+                        onChange={(e) => {
+                          if (!e.target.files) return
+                          // 🚨 CRITICAL FIX: Convert FileList to File[] array
+                          const filesArray = Array.from(e.target.files)
+                          handleMultipleFiles(filesArray)
+                          e.target.value = '' // Reset input
+                        }}
                         className="hidden"
                         id="file-upload"
                         accept="image/*"
+                        multiple
                       />
-                      <label htmlFor="file-upload" className="cursor-pointer">
-                        <div className="w-16 h-16 mx-auto mb-4 rounded-full flex items-center justify-center"
+                      <label htmlFor="file-upload" className="cursor-pointer block">
+                        <div className="w-16 h-16 mx-auto mb-3 rounded-full flex items-center justify-center"
                           style={{ backgroundColor: theme.primary + '15' }}>
                           {uploading ? (
                             <svg className="w-8 h-8 animate-spin" fill="none" viewBox="0 0 24 24"
@@ -855,57 +1177,166 @@ export default function CarForm({ car = {}, onSaved, onUpdated, onCancel }: any)
                         </div>
                         <div>
                           <span className="font-medium" style={{ color: theme.primary }}>
-                            {uploading ? 'Uploading...' : 'Click to upload'}
+                            {uploading ? 'Uploading...' : 'Click to upload images'}
                           </span>
                           <p className="text-sm mt-1" style={{ color: theme.textSecondary }}>
-                            PNG, JPG, WEBP up to 5MB
+                            Select multiple images (PNG, JPG, WEBP up to 5MB each)
                           </p>
                         </div>
                       </label>
                     </div>
                   </div>
 
-                  {/* Image Preview */}
-                  {imageUrl && (
+                  {/* Single Image Upload for Main Image */}
+                  <div>
+                    <label className="block text-sm font-medium mb-2" style={{ color: theme.textPrimary }}>
+                      Upload Single Image (Sets as Primary)
+                    </label>
+                    <div className="border-2 border-dashed rounded-xl p-6 text-center hover:border-blue-400 transition-colors"
+                      style={{ 
+                        borderColor: theme.border,
+                        backgroundColor: theme.background
+                      }}>
+                      <input
+                        type="file"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0]
+                          if (!file) return
+                          handleFile(file, true)
+                          e.target.value = '' // Reset input
+                        }}
+                        className="hidden"
+                        id="single-file-upload"
+                        accept="image/*"
+                      />
+                      <label htmlFor="single-file-upload" className="cursor-pointer block">
+                        <div className="w-12 h-12 mx-auto mb-3 rounded-full flex items-center justify-center"
+                          style={{ backgroundColor: theme.primary + '10' }}>
+                          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="1.5"
+                            style={{ color: theme.primary }}>
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                          </svg>
+                        </div>
+                        <span className="font-medium text-sm" style={{ color: theme.primary }}>
+                          Add Single Image
+                        </span>
+                        <p className="text-xs mt-1" style={{ color: theme.textSecondary }}>
+                          This image will be set as primary (thumbnail)
+                        </p>
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* Images Preview */}
+                  {additionalImages.length > 0 && (
                     <div>
                       <label className="block text-sm font-medium mb-2" style={{ color: theme.textPrimary }}>
-                        Image Preview
+                        Uploaded Images ({additionalImages.length} total)
                       </label>
-                      <div className="border rounded-xl overflow-hidden"
-                        style={{ borderColor: theme.border }}>
-                        <img 
-                          src={imageUrl} 
-                          alt="Vehicle preview" 
-                          className="w-full h-64 object-cover"
-                        />
-                        <div className="p-3 border-t"
-                          style={{ 
-                            borderColor: theme.border,
-                            backgroundColor: theme.background
-                          }}>
-                          <p className="text-xs truncate" style={{ color: theme.textSecondary }}>
-                            {imageUrl}
-                          </p>
-                        </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                        {additionalImages.map((img, index) => (
+                          <div key={index} className="relative group">
+                            <div 
+                              className={`relative rounded-lg overflow-hidden cursor-pointer ${img.isPrimary ? 'ring-2 ring-offset-1' : ''}`}
+                              style={img.isPrimary ? { 
+                                '--tw-ring-color': theme.primary,
+                              } as React.CSSProperties : {}}
+                              onClick={() => setImageAsPrimary(index)}
+                              title={img.isPrimary ? 'Primary image (click to change)' : 'Click to set as primary'}
+                            >
+                              <img 
+                                src={img.url} 
+                                alt={`Vehicle image ${index + 1}`} 
+                                className="w-full h-32 object-cover"
+                              />
+                              <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-all duration-200"></div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                removeAdditionalImage(index)
+                              }}
+                              className="absolute top-2 right-2 w-6 h-6 rounded-full bg-red-500 text-white flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 transition-opacity hover:scale-110"
+                              title="Remove image"
+                            >
+                              ×
+                            </button>
+                            <div className="absolute bottom-2 left-2 text-xs px-2 py-1 rounded bg-black/60 text-white">
+                              {index + 1}
+                              {img.isPrimary && ' ★'}
+                            </div>
+                            {!img.isPrimary && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  setImageAsPrimary(index)
+                                }}
+                                className="absolute top-2 left-2 px-2 py-1 text-xs rounded bg-blue-500 text-white opacity-0 group-hover:opacity-100 transition-opacity"
+                                title="Set as primary image"
+                              >
+                                Set Primary
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                      
+                      {/* Primary Image Info */}
+                      <div className="mt-3 p-3 rounded-lg flex items-center gap-2"
+                        style={{ 
+                          backgroundColor: theme.primary + '10',
+                          border: `1px solid ${theme.primary}20`
+                        }}>
+                        <span className="w-6 h-6 rounded-full bg-blue-500 text-white flex items-center justify-center text-xs">
+                          ★
+                        </span>
+                        <span className="text-sm" style={{ color: theme.primary }}>
+                          Star icon indicates primary image (shown as thumbnail)
+                        </span>
                       </div>
                     </div>
                   )}
 
-                  {/* Image URL Input */}
+                  {/* Image URL Input (Optional) - FIXED FOR MOBILE */}
                   <div>
                     <label className="block text-sm font-medium mb-2" style={{ color: theme.textPrimary }}>
-                      Or Enter Image URL
+                      Add Image via URL
                     </label>
-                    <input
-                      value={imageUrl}
-                      onChange={(e) => { setImageUrl(e.target.value); setValue('imageUrl', e.target.value) }}
-                      placeholder="https://example.com/image.jpg"
-                      className="w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all"
-                      style={{ 
-                        backgroundColor: theme.background,
-                        borderColor: theme.border
-                      }}
-                    />
+                    <div className="space-y-2">
+                      <input
+                        type="text"
+                        value={urlInput}
+                        onChange={(e) => setUrlInput(e.target.value)}
+                        placeholder="https://example.com/image.jpg"
+                        className="w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all"
+                        style={{ 
+                          backgroundColor: theme.background,
+                          borderColor: theme.border
+                        }}
+                        onKeyPress={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault()
+                            handleAddUrl()
+                          }
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAddUrl}
+                        className="w-full px-6 py-3 font-medium rounded-xl hover:shadow-md transition-all sm:w-auto"
+                        style={{ 
+                          backgroundColor: theme.primary,
+                          color: 'white'
+                        }}
+                      >
+                        Add URL
+                      </button>
+                    </div>
+                    <p className="text-xs mt-2" style={{ color: theme.textSecondary }}>
+                      Enter image URL and click "Add URL" to include it
+                    </p>
                   </div>
                 </div>
               </div>
@@ -918,6 +1349,15 @@ export default function CarForm({ car = {}, onSaved, onUpdated, onCancel }: any)
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="text-sm" style={{ color: theme.textSecondary }}>
               {car._id ? `Editing: ${car.make || ''} ${car.model || ''}` : 'Creating new vehicle'}
+              {additionalImages.length > 0 && (
+                <span className="ml-2 px-2 py-1 rounded-full text-xs"
+                  style={{ 
+                    backgroundColor: theme.primary + '20',
+                    color: theme.primary
+                  }}>
+                  {additionalImages.length} image{additionalImages.length !== 1 ? 's' : ''}
+                </span>
+              )}
             </div>
             <div className="flex flex-col sm:flex-row gap-3">
               <button
@@ -933,7 +1373,7 @@ export default function CarForm({ car = {}, onSaved, onUpdated, onCancel }: any)
               </button>
               <button
                 type="submit"
-                disabled={saving}
+                disabled={saving || uploading}
                 className="px-8 py-3 font-semibold rounded-xl hover:shadow-xl transition-all duration-300 hover:-translate-y-0.5 disabled:opacity-70 disabled:cursor-not-allowed whitespace-nowrap"
                 style={{ 
                   backgroundColor: theme.primary,
@@ -947,6 +1387,14 @@ export default function CarForm({ car = {}, onSaved, onUpdated, onCancel }: any)
                       <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
                     </svg>
                     Saving...
+                  </span>
+                ) : uploading ? (
+                  <span className="flex items-center gap-2">
+                    <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                    </svg>
+                    Uploading...
                   </span>
                 ) : (
                   car._id ? 'Update Vehicle' : 'Add Vehicle'

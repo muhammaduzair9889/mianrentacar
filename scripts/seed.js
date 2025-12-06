@@ -30,21 +30,49 @@ const VehicleSchema = new mongoose.Schema({
   description: String,
   damageNotes: String,
   pricePerDay: { type: Number, default: 0 },
+  rentPerDay: Number,
+  rentPerWeek: Number,
+  rentPerMonth: Number,
   imagePublicId: String,
   imageUrl: String,
+  
+  // ADD IMAGES ARRAY
+  images: [{
+    url: String,
+    publicId: String
+  }],
+  
   tags: [String],
+  features: [String],
   fuelType: String,
   transmission: String,
   seats: Number,
   ac: { type: Boolean, default: true },
   availability: { type: Boolean, default: true },
+  isAvailable: { type: Boolean, default: true },
+  phoneNumber: String,
+  whatsappNumber: String,
+  engineCapacity: String,
   mileage: String,
   color: String,
   createdAt: { type: Date, default: Date.now }
 });
 
+const ReviewSchema = new mongoose.Schema({
+  vehicleId: { type: mongoose.Schema.Types.ObjectId, ref: 'Vehicle' },
+  name: String,
+  title: String,
+  rating: Number,
+  comment: String,
+  approved: { type: Boolean, default: false },
+  featured: { type: Boolean, default: false },
+  verified: { type: Boolean, default: false },
+  createdAt: { type: Date, default: Date.now }
+});
+
 const User = mongoose.model('User', UserSchema);
 const Vehicle = mongoose.model('Vehicle', VehicleSchema);
+const Review = mongoose.model('Review', ReviewSchema);
 
 async function seed() {
   try {
@@ -62,6 +90,7 @@ async function seed() {
     console.log('Clearing existing data...');
     await User.deleteMany({});
     await Vehicle.deleteMany({});
+    await Review.deleteMany({});
 
     // Create admin user
     console.log('Creating admin user...');
@@ -76,7 +105,7 @@ async function seed() {
     });
     console.log(`✓ Admin created: ${adminEmail} / ${adminPassword}`);
 
-    // Insert sample vehicles
+    // Insert sample vehicles WITH IMAGES ARRAY
     console.log('Inserting sample vehicles...');
     const sampleVehicles = [
       {
@@ -90,6 +119,13 @@ async function seed() {
         rentPerDay: 45,
         rentPerWeek: 280,
         rentPerMonth: 900,
+        // ADD IMAGES ARRAY
+        images: [
+          { 
+            url: 'https://res.cloudinary.com/dfifdk8if/image/upload/v1764642220/main-rent-a-cars-sample/xe6iouzvxm2usjsnqjxr.jpg',
+            publicId: 'main-rent-a-cars-sample/xe6iouzvxm2usjsnqjxr'
+          }
+        ],
         features: ['Fully Insured', 'Regular Maintenance', 'GPS'],
         phoneNumber: '+923001234567',
         whatsappNumber: '923001234567',
@@ -99,6 +135,7 @@ async function seed() {
         seats: 5,
         ac: true,
         availability: true,
+        isAvailable: true,
         mileage: '5000 km',
         color: 'Silver',
         tags: ['sedan', 'automatic', 'new']
@@ -114,6 +151,13 @@ async function seed() {
         rentPerDay: 40,
         rentPerWeek: 250,
         rentPerMonth: 800,
+        // ADD IMAGES ARRAY
+        images: [
+          { 
+            url: 'https://res.cloudinary.com/dfifdk8if/image/upload/v1764642220/main-rent-a-cars-sample/xe6iouzvxm2usjsnqjxr.jpg',
+            publicId: 'main-rent-a-cars-sample/xe6iouzvxm2usjsnqjxr'
+          }
+        ],
         features: ['Fuel Efficient', 'Bluetooth'],
         phoneNumber: '+923001234568',
         whatsappNumber: '923001234568',
@@ -123,6 +167,7 @@ async function seed() {
         seats: 5,
         ac: true,
         availability: true,
+        isAvailable: true,
         mileage: '12000 km',
         color: 'Blue',
         tags: ['compact', 'sporty', 'manual']
@@ -138,6 +183,13 @@ async function seed() {
         rentPerDay: 90,
         rentPerWeek: 600,
         rentPerMonth: 2000,
+        // ADD IMAGES ARRAY
+        images: [
+          { 
+            url: 'https://res.cloudinary.com/dfifdk8if/image/upload/v1764642220/main-rent-a-cars-sample/xe6iouzvxm2usjsnqjxr.jpg',
+            publicId: 'main-rent-a-cars-sample/xe6iouzvxm2usjsnqjxr'
+          }
+        ],
         features: ['Premium Sound', 'Leather Seats'],
         phoneNumber: '+923001234569',
         whatsappNumber: '923001234569',
@@ -147,6 +199,7 @@ async function seed() {
         seats: 5,
         ac: true,
         availability: true,
+        isAvailable: true,
         mileage: '3000 km',
         color: 'Black',
         tags: ['luxury', 'sedan', 'premium']
@@ -162,6 +215,13 @@ async function seed() {
         rentPerDay: 75,
         rentPerWeek: 520,
         rentPerMonth: 1700,
+        // ADD IMAGES ARRAY
+        images: [
+          { 
+            url: 'https://res.cloudinary.com/dfifdk8if/image/upload/v1764642220/main-rent-a-cars-sample/xe6iouzvxm2usjsnqjxr.jpg',
+            publicId: 'main-rent-a-cars-sample/xe6iouzvxm2usjsnqjxr'
+          }
+        ],
         features: ['7-Seater', 'All Wheel Drive'],
         phoneNumber: '+923001234570',
         whatsappNumber: '923001234570',
@@ -171,6 +231,7 @@ async function seed() {
         seats: 7,
         ac: true,
         availability: true,
+        isAvailable: true,
         mileage: '8000 km',
         color: 'White',
         tags: ['suv', 'family', '7-seater']
@@ -186,6 +247,13 @@ async function seed() {
         rentPerDay: 35,
         rentPerWeek: 230,
         rentPerMonth: 700,
+        // ADD IMAGES ARRAY
+        images: [
+          { 
+            url: 'https://res.cloudinary.com/dfifdk8if/image/upload/v1764642220/main-rent-a-cars-sample/xe6iouzvxm2usjsnqjxr.jpg',
+            publicId: 'main-rent-a-cars-sample/xe6iouzvxm2usjsnqjxr'
+          }
+        ],
         features: ['Affordable', 'Comfortable'],
         phoneNumber: '+923001234571',
         whatsappNumber: '923001234571',
@@ -195,6 +263,7 @@ async function seed() {
         seats: 5,
         ac: true,
         availability: true,
+        isAvailable: true,
         mileage: '2000 km',
         color: 'Red',
         tags: ['sedan', 'affordable', 'reliable']
@@ -210,6 +279,13 @@ async function seed() {
         rentPerDay: 30,
         rentPerWeek: 190,
         rentPerMonth: 600,
+        // ADD IMAGES ARRAY
+        images: [
+          { 
+            url: 'https://res.cloudinary.com/dfifdk8if/image/upload/v1764642220/main-rent-a-cars-sample/xe6iouzvxm2usjsnqjxr.jpg',
+            publicId: 'main-rent-a-cars-sample/xe6iouzvxm2usjsnqjxr'
+          }
+        ],
         features: ['Compact', 'Easy to Park'],
         phoneNumber: '+923001234572',
         whatsappNumber: '923001234572',
@@ -219,6 +295,7 @@ async function seed() {
         seats: 5,
         ac: true,
         availability: true,
+        isAvailable: true,
         mileage: '15000 km',
         color: 'Green',
         tags: ['hatchback', 'city', 'economical']
@@ -231,10 +308,36 @@ async function seed() {
     // Insert a couple of approved reviews to show on home page
     console.log('Inserting sample reviews...')
     const reviewSamples = [
-      { vehicleId: insertedVehicles[0]._id, name: 'Sara L', title: 'Great experience', rating: 5, comment: 'Amazing service and clean car.', approved: true, featured: true },
-      { vehicleId: insertedVehicles[1]._id, name: 'Ahmed R', title: 'Very smooth', rating: 5, comment: 'On-time pickup and great support.', approved: true },
+      { 
+        vehicleId: insertedVehicles[0]._id, 
+        name: 'Sara L', 
+        rating: 5, 
+        comment: 'Amazing service and clean car. Would definitely rent again!', 
+        approved: true, 
+        featured: true,
+        verified: true,
+        createdAt: new Date('2024-01-15')
+      },
+      { 
+        vehicleId: insertedVehicles[1]._id, 
+        name: 'Ahmed R', 
+        rating: 5, 
+        comment: 'Very smooth process from booking to return. Great customer support!', 
+        approved: true,
+        verified: true,
+        createdAt: new Date('2024-02-10')
+      },
+      { 
+        vehicleId: insertedVehicles[2]._id, 
+        name: 'Maria K', 
+        rating: 4, 
+        comment: 'Luxury car at reasonable price. Comfortable ride for long trips.', 
+        approved: true,
+        verified: true,
+        createdAt: new Date('2024-03-05')
+      }
     ]
-    await mongoose.model('Review').insertMany(reviewSamples)
+    await Review.insertMany(reviewSamples)
     console.log('✓ Inserted sample reviews')
 
     console.log('\n✅ Database seeding completed successfully!');
@@ -242,10 +345,12 @@ async function seed() {
     console.log(`  Email: ${adminEmail}`);
     console.log(`  Password: ${adminPassword}`);
     console.log(`\nTotal Vehicles: ${insertedVehicles.length}`);
+    console.log(`Total Reviews: ${reviewSamples.length}`);
 
     await mongoose.connection.close();
   } catch (error) {
     console.error('❌ Seeding error:', error.message);
+    console.error(error.stack);
     process.exit(1);
   }
 }

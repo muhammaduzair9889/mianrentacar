@@ -1,10 +1,10 @@
 export default function FloatingContactButtons() {
   return (
     <div className="floating-contact">
-      <a href="https://wa.me/1XXXXXXXXXX" target="_blank" rel="noreferrer" className="bg-green-500 text-white px-4 py-3 rounded-full shadow-lg inline-flex items-center gap-2">
+      <a href="https://wa.me/+923108086976" target="_blank" rel="noreferrer" className="bg-green-500 text-white px-4 py-3 rounded-full shadow-lg inline-flex items-center gap-2">
         <span aria-hidden>💬</span><span className="sr-only">WhatsApp</span>
       </a>
-      <a href="tel:+1XXXXXXXXXX" className="bg-blue-600 text-white px-4 py-3 rounded-full shadow-lg inline-flex items-center gap-2">
+      <a href="tel:+923271072378" className="bg-blue-600 text-white px-4 py-3 rounded-full shadow-lg inline-flex items-center gap-2">
         <span aria-hidden>📞</span><span className="sr-only">Call</span>
       </a>
     </div>

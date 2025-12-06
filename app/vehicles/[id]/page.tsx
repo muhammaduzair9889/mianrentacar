@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation'
 import { Metadata } from 'next'
+import ImageGallery from '../../../components/ImageGallery' // Add this import
 import BookingForm from '../../../components/BookingForm'
 import AddReviewForm from '../../../components/AddReviewForm'
 import dbConnect from '../../../lib/mongodb'
@@ -10,8 +11,13 @@ async function getCar(id: string) {
     await dbConnect()
     const v = await Vehicle.findById(id)
     if (!v) return null
-    return { success: true, data: v }
+    
+    // Convert to plain object
+    const car = v.toObject ? v.toObject() : v
+    
+    return { success: true, data: car }
   } catch (err) {
+    console.error('Error getting car:', err)
     return null
   }
 }
@@ -25,6 +31,7 @@ async function getBookings(vehicleId: string) {
     const json = await res.json()
     return json.data || []
   } catch (err) {
+    console.error('Error getting bookings:', err)
     return []
   }
 }
@@ -41,7 +48,7 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
 
   return {
     title: `${car.make} ${car.model} ${car.year} | CarRental`,
-    description: `Rent ${car.make} ${car.model} ${car.year} for ${car.rentPerDay || car.pricePerDay || 0}/day. ${car.shortDescription || 'Premium car rental service with best prices.'}`,
+    description: `Rent ${car.make} ${car.model} ${car.year} for PKR ${car.rentPerDay || car.pricePerDay || 0}/day. ${car.shortDescription || 'Premium car rental service with best prices.'}`,
   }
 }
 
@@ -49,6 +56,14 @@ export default async function VehicleDetails({ params }: { params: { id: string 
   const data = await getCar(params.id)
   if (!data) return notFound()
   const car = data.data
+
+  console.log('🚗 Vehicle data loaded:', {
+    id: car._id,
+    name: `${car.make} ${car.model}`,
+    hasImages: !!car.images,
+    imagesCount: car.images?.length || 0,
+    hasImageUrl: !!car.imageUrl
+  })
 
   // fetch bookings and compute availability for today
   const bookings = await getBookings(params.id)
@@ -59,13 +74,52 @@ export default async function VehicleDetails({ params }: { params: { id: string 
     return b.status !== 'cancelled' && s <= today && today <= e
   })
 
+  // 🚨 CRITICAL FIX: Prepare images array - Use ONLY images array from database
+  const images = []
+  
+  // Use images array if it exists (new format with multiple images)
+  if (car.images && Array.isArray(car.images) && car.images.length > 0) {
+    // Get ALL images from the images array
+    car.images.forEach((img: any, index: number) => {
+      if (img && img.url && img.url.trim() !== '') {
+        images.push({
+          url: img.url.trim(),
+          alt: img.alt || `${car.make} ${car.model} - Image ${index + 1}`,
+          isPrimary: Boolean(img.isPrimary)
+        })
+      }
+    })
+    console.log('✅ Using images array:', images.length, 'images')
+  }
+  // Fallback to imageUrl (old format, single image)
+  else if (car.imageUrl && car.imageUrl.trim() !== '') {
+    images.push({
+      url: car.imageUrl.trim(),
+      alt: `${car.make} ${car.model}`,
+      isPrimary: true
+    })
+    console.log('⚠️ Using single imageUrl (legacy format)')
+  }
+  
+  // If no images at all, use placeholder
+  if (images.length === 0) {
+    images.push({
+      url: `/placeholder-car.jpg`,
+      alt: `${car.make} ${car.model}`,
+      isPrimary: true
+    })
+    console.log('⚠️ Using placeholder image')
+  }
+
+  console.log('🖼️ Final images for display:', images.length)
+
   const specs = [
     { label: 'Fuel Type', value: car.fuelType, icon: '⛽' },
     { label: 'Transmission', value: car.transmission, icon: '⚙️' },
     { label: 'Seating Capacity', value: car.seats ? `${car.seats} seats` : null, icon: '👥' },
     { label: 'Air Conditioning', value: car.ac !== undefined ? (car.ac ? 'Yes' : 'No') : null, icon: '❄️' },
     { label: 'Mileage', value: car.mileage, icon: '📊' },
-    { label: 'Engine Capacity', value: car.engineCapacity, icon: '🏎️' },
+    { label: 'Engine Capacity', value: car.engineCapacity, icon: '🔥' },
     { label: 'Color', value: car.color, icon: '🎨' },
     { label: 'Year', value: car.year, icon: '📅' },
   ].filter(spec => spec.value)
@@ -84,10 +138,10 @@ export default async function VehicleDetails({ params }: { params: { id: string 
   return (
     <div className="min-h-screen bg-white">
       {/* Hero Section */}
-      <div className="relative bg-gradient-to-br from-blue-50 via-white to-white pt-8 pb-12">
+      <div className="relative bg-gradient-to-br from-blue-50 via-white to-white pt-8 pb-6">
         <div className="absolute inset-0 bg-white/50" />
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between mb-8">
+          <div className="flex items-center justify-between mb-6">
             <a 
               href="/vehicles" 
               className="flex items-center gap-2 text-gray-600 hover:text-blue-600 transition-colors group"
@@ -109,16 +163,16 @@ export default async function VehicleDetails({ params }: { params: { id: string 
             </div>
           </div>
 
-          <div className="text-center mb-8">
-            <div className="inline-block px-4 py-2 rounded-full bg-blue-100 text-blue-600 font-semibold text-sm mb-4">
+          <div className="text-center mb-6">
+            <div className="inline-block px-4 py-2 rounded-full bg-blue-100 text-blue-600 font-semibold text-sm mb-3">
               Vehicle Details
             </div>
             
-            <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold mb-4 text-gray-900">
+            <h1 className="text-3xl md:text-4xl lg:text-5xl font-bold mb-2 text-gray-900">
               {car.make} <span className="text-blue-600">{car.model}</span>
             </h1>
             
-            <p className="text-2xl text-gray-600">
+            <p className="text-xl text-gray-600">
               {car.year} • {car.shortDescription || 'Premium Rental Vehicle'}
             </p>
           </div>
@@ -126,40 +180,37 @@ export default async function VehicleDetails({ params }: { params: { id: string 
       </div>
 
       {/* Main Content */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
         <div className="grid lg:grid-cols-3 gap-8">
           {/* Left Column - Image & Features */}
-          <div className="lg:col-span-2">
-            {/* Vehicle Image */}
-            <div className="bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden mb-8">
-              <div className="relative">
-                <img 
-                  src={car.imageUrl || `https://res.cloudinary.com/${process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || 'demo'}/image/upload/v1690000000/samples/car.jpg`} 
-                  alt={`${car.make} ${car.model}`} 
-                  className="w-full h-96 object-cover"
-                />
-                <div className="absolute bottom-4 right-4 px-3 py-2 bg-white/90 backdrop-blur-sm rounded-lg shadow-lg">
-                  <div className="text-3xl font-bold text-blue-600">
-                    ${car.rentPerDay || car.pricePerDay || 0}
-                  </div>
-                  <div className="text-sm text-gray-600">per day</div>
-                </div>
-              </div>
-
+          <div className="lg:col-span-2 space-y-6">
+            {/* Image Gallery Component */}
+            <div className="bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden">
+              <ImageGallery images={images} />
+              
               {/* Features Grid */}
               {features.length > 0 && (
                 <div className="p-6 border-t border-gray-100">
-                  <h3 className="text-lg font-semibold mb-4 text-gray-900">
-                    Key Features
-                  </h3>
-                  <div className="flex flex-wrap gap-2">
-                    {features.map((feature) => (
-                      <span
-                        key={feature}
-                        className="px-3 py-2 bg-gradient-to-r from-blue-50 to-cyan-50 text-blue-600 font-medium rounded-lg"
+                  <div className="flex items-center justify-between mb-4">
+                    <h3 className="text-lg font-bold text-gray-900">
+                      Vehicle Features
+                    </h3>
+                    <div className="text-sm text-gray-500">{features.length} features</div>
+                  </div>
+                  
+                  <div className="grid grid-cols-2 gap-3">
+                    {features.map((feature, index) => (
+                      <div
+                        key={index}
+                        className="flex items-center gap-3 p-3 bg-gradient-to-r from-gray-50 to-white rounded-lg border border-gray-100 hover:border-blue-200 transition-all hover:shadow-sm"
                       >
-                        {feature}
-                      </span>
+                        <div className="w-7 h-7 rounded-full bg-gradient-to-br from-blue-100 to-blue-50 flex items-center justify-center">
+                          <span className="text-blue-600 text-xs font-bold">✓</span>
+                        </div>
+                        <span className="font-medium text-gray-800 text-sm">
+                          {feature}
+                        </span>
+                      </div>
                     ))}
                   </div>
                 </div>
@@ -167,13 +218,19 @@ export default async function VehicleDetails({ params }: { params: { id: string 
             </div>
 
             {/* Description */}
-            <div className="bg-white rounded-2xl shadow-lg border border-gray-100 p-6 mb-8">
-              <h2 className="text-2xl font-bold mb-4 text-gray-900">
-                Vehicle Description
-              </h2>
+            <div className="bg-white rounded-2xl shadow-lg border border-gray-100 p-6">
+              <div className="flex items-center gap-2 mb-4">
+                <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center">
+                  <span className="text-blue-600">📝</span>
+                </div>
+                <h2 className="text-xl font-bold text-gray-900">
+                  Vehicle Description
+                </h2>
+              </div>
+              
               <div className="prose max-w-none">
                 {car.description ? (
-                  <p className="text-gray-600 leading-relaxed text-lg">{car.description}</p>
+                  <p className="text-gray-600 leading-relaxed text-base">{car.description}</p>
                 ) : (
                   <p className="text-gray-500 italic">No description provided for this vehicle.</p>
                 )}
@@ -181,9 +238,11 @@ export default async function VehicleDetails({ params }: { params: { id: string 
 
               {/* Damage Notes if any */}
               {car.damageNotes && (
-                <div className="mt-6 p-4 bg-yellow-50 border border-yellow-200 rounded-xl">
+                <div className="mt-6 p-4 bg-gradient-to-r from-yellow-50 to-orange-50 border border-yellow-200 rounded-xl">
                   <div className="flex items-center gap-2 mb-2">
-                    <span className="text-lg">⚠️</span>
+                    <div className="w-8 h-8 rounded-full bg-yellow-100 flex items-center justify-center">
+                      <span className="text-yellow-700 text-sm">!</span>
+                    </div>
                     <h4 className="font-semibold text-yellow-800">Important Note</h4>
                   </div>
                   <p className="text-yellow-700">{car.damageNotes}</p>
@@ -193,19 +252,31 @@ export default async function VehicleDetails({ params }: { params: { id: string 
 
             {/* Specifications Grid */}
             <div className="bg-white rounded-2xl shadow-lg border border-gray-100 p-6">
-              <h2 className="text-2xl font-bold mb-6 text-gray-900">
-                Technical Specifications
-              </h2>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="flex items-center gap-2 mb-6">
+                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-100 to-cyan-100 flex items-center justify-center">
+                  <span className="text-blue-600">⚙️</span>
+                </div>
+                <h2 className="text-xl font-bold text-gray-900">
+                  Technical Specifications
+                </h2>
+              </div>
+              
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
                 {specs.map((spec) => (
                   <div
                     key={spec.label}
-                    className="bg-gradient-to-br from-blue-50 to-white p-4 rounded-xl border border-gray-100"
+                    className="group bg-gradient-to-br from-gray-50 to-white p-4 rounded-xl border border-gray-100 hover:border-blue-300 transition-all duration-200 hover:shadow-sm"
                   >
-                    <div className="text-2xl mb-2">{spec.icon}</div>
-                    <div className="font-medium text-gray-700">{spec.label}</div>
-                    <div className="text-lg font-semibold mt-1 text-blue-600">
-                      {spec.value}
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-100 to-cyan-100 flex items-center justify-center group-hover:scale-110 transition-transform">
+                        <span className="text-gray-700 text-lg">{spec.icon}</span>
+                      </div>
+                      <div>
+                        <div className="text-xs font-medium text-gray-500 uppercase tracking-wide">{spec.label}</div>
+                        <div className="font-bold text-gray-800 text-sm md:text-base mt-0.5">
+                          {spec.value}
+                        </div>
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -213,89 +284,57 @@ export default async function VehicleDetails({ params }: { params: { id: string 
             </div>
 
             {/* Share Your Experience Section */}
-            <div className="mt-12">
+            <div className="mt-6">
               <div className="bg-gradient-to-br from-blue-600 to-cyan-600 rounded-2xl overflow-hidden shadow-xl">
                 {/* Section Header */}
-                <div className="p-8 text-white">
+                <div className="p-6 text-white">
                   <div className="flex items-center gap-3 mb-4">
-                    <div className="w-12 h-12 rounded-full bg-white/20 flex items-center justify-center">
-                      <span className="text-2xl">✍️</span>
+                    <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center">
+                      <span className="text-xl">✍️</span>
                     </div>
                     <div>
-                      <h3 className="text-2xl font-bold">Share Your Experience</h3>
-                      <p className="text-blue-100 mt-1">
+                      <h3 className="text-xl font-bold">Share Your Experience</h3>
+                      <p className="text-blue-100 text-sm mt-1">
                         Your feedback helps others make better decisions
                       </p>
-                    </div>
-                  </div>
-
-                  {/* Benefits Grid */}
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-                    <div className="bg-white/10 backdrop-blur-sm rounded-xl p-4">
-                      <div className="text-2xl mb-2"></div>
-                      <div className="font-semibold">Help Others</div>
-                      <div className="text-sm text-blue-100 mt-1">
-                        Guide future customers with your insights
-                      </div>
-                    </div>
-                    <div className="bg-white/10 backdrop-blur-sm rounded-xl p-4">
-                      <div className="text-2xl mb-2"></div>
-                      <div className="font-semibold">Honest Feedback</div>
-                      <div className="text-sm text-blue-100 mt-1">
-                        Your genuine experience matters most
-                      </div>
-                    </div>
-                    <div className="bg-white/10 backdrop-blur-sm rounded-xl p-4">
-                      <div className="text-2xl mb-2"></div>
-                      <div className="font-semibold">Quick & Easy</div>
-                      <div className="text-sm text-blue-100 mt-1">
-                        Takes just 2 minutes to submit
-                      </div>
                     </div>
                   </div>
                 </div>
 
                 {/* Review Form Container */}
-                <div className="bg-white rounded-t-3xl p-8">
+                <div className="bg-white rounded-t-3xl p-6">
                   <div className="max-w-2xl mx-auto">
-                    <div className="text-center mb-8">
-                      <div className="inline-block px-4 py-2 bg-blue-50 text-blue-600 font-semibold rounded-full text-sm mb-4">
-                        Tell Us About Your Experience
-                      </div>
-                      <h4 className="text-xl font-bold text-gray-900 mb-2">
+                    <div className="text-center mb-6">
+                      <h4 className="text-lg font-bold text-gray-900 mb-2">
                         How was your rental experience?
                       </h4>
-                      <p className="text-gray-600">
+                      <p className="text-gray-600 text-sm">
                         Be specific about vehicle condition, service quality, and overall satisfaction
                       </p>
                     </div>
 
-                    <div className="bg-white rounded-xl shadow-lg border border-gray-100 p-1">
+                    <div className="bg-white rounded-xl border border-gray-100">
                       <AddReviewForm vehicleId={params.id} />
                     </div>
 
                     {/* Review Guidelines */}
-                    <div className="mt-6 bg-gradient-to-br from-blue-50 to-cyan-50 rounded-xl p-6">
-                      <h5 className="font-semibold text-gray-900 mb-3 flex items-center gap-2">
+                    <div className="mt-4 bg-gradient-to-br from-blue-50 to-cyan-50 rounded-xl p-4">
+                      <h5 className="font-semibold text-gray-900 mb-2 flex items-center gap-2 text-sm">
                         <span className="text-blue-600">💡</span>
                         Tips for a Great Review
                       </h5>
-                      <ul className="space-y-2 text-sm text-gray-600">
+                      <ul className="space-y-1 text-xs text-gray-600">
                         <li className="flex items-start gap-2">
-                          <span className="text-blue-500 mt-1">•</span>
-                          Mention specific details about vehicle condition and performance
+                          <span className="text-blue-500 mt-0.5">•</span>
+                          Mention specific details about vehicle condition
                         </li>
                         <li className="flex items-start gap-2">
-                          <span className="text-blue-500 mt-1">•</span>
-                          Describe the pickup/drop-off process and customer service
+                          <span className="text-blue-500 mt-0.5">•</span>
+                          Describe pickup/drop-off process
                         </li>
                         <li className="flex items-start gap-2">
-                          <span className="text-blue-500 mt-1">•</span>
-                          Share both what you liked and areas for improvement
-                        </li>
-                        <li className="flex items-start gap-2">
-                          <span className="text-blue-500 mt-1">•</span>
-                          Your review will be publicly visible and help future customers
+                          <span className="text-blue-500 mt-0.5">•</span>
+                          Share what you liked and areas for improvement
                         </li>
                       </ul>
                     </div>
@@ -307,28 +346,37 @@ export default async function VehicleDetails({ params }: { params: { id: string 
 
           {/* Right Column - Booking & Pricing */}
           <div className="lg:col-span-1">
-            <div className="sticky top-8 space-y-8">
+            <div className="sticky top-8 space-y-6">
               {/* Pricing Card */}
-              <div className="bg-gradient-to-br from-blue-600 to-cyan-600 rounded-2xl p-6 text-white">
-                <h3 className="text-2xl font-bold mb-6">Rental Pricing</h3>
+              <div className="bg-gradient-to-br from-blue-600 to-cyan-600 rounded-2xl p-5 text-white shadow-xl">
+                <div className="flex items-center gap-2 mb-4">
+                  <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center">
+                    <span className="text-sm">💵</span>
+                  </div>
+                  <h3 className="text-lg font-bold">Rental Pricing</h3>
+                </div>
                 
-                <div className="space-y-4">
+                <div className="space-y-3">
                   {pricing.map((price) => (
                     <div
                       key={price.period}
-                      className={`flex items-center justify-between p-3 rounded-lg ${
-                        price.highlight ? 'bg-white/20' : 'bg-white/10'
+                      className={`flex items-center justify-between p-3 rounded-lg transition-all duration-200 ${
+                        price.highlight 
+                          ? 'bg-white/20 hover:bg-white/25' 
+                          : 'bg-white/10 hover:bg-white/15'
                       }`}
                     >
                       <div>
-                        <div className="font-semibold">{price.period}</div>
+                        <div className="font-semibold text-sm">{price.period}</div>
                         {price.discount && (
-                          <div className="text-xs opacity-90">Save {price.discount}%</div>
+                          <div className="text-xs opacity-90 mt-0.5">
+                            <span className="px-1.5 py-0.5 bg-white/20 rounded">Save {price.discount}%</span>
+                          </div>
                         )}
                       </div>
                       <div className="text-right">
-                        <div className="text-xl font-bold">PKR{price.amount}</div>
-                        <div className="text-sm opacity-90">
+                        <div className="text-base font-bold">PKR {price.amount}</div>
+                        <div className="text-xs opacity-90">
                           {price.period === 'Daily' ? '/ day' : 
                            price.period === 'Weekly' ? '/ week' : '/ month'}
                         </div>
@@ -337,29 +385,34 @@ export default async function VehicleDetails({ params }: { params: { id: string 
                   ))}
                 </div>
 
-                <div className="mt-6 pt-6 border-t border-white/30">
-                  <div className="text-sm opacity-90">All prices include basic insurance</div>
-                  <div className="text-xs opacity-70 mt-1">Additional coverage options available</div>
+                <div className="mt-4 pt-4 border-t border-white/30">
+                  <div className="text-xs opacity-90">✅ All prices include basic insurance</div>
+                  <div className="text-xs opacity-70 mt-1">🔄 Free cancellation up to 24 hours</div>
                 </div>
               </div>
 
               {/* Contact Card */}
-              <div className="bg-white rounded-2xl shadow-lg border border-gray-100 p-6">
-                <h3 className="text-xl font-bold mb-4 text-gray-900">
-                  Contact & Inquiries
-                </h3>
+              <div className="bg-white rounded-2xl shadow-lg border border-gray-100 p-5">
+                <div className="flex items-center gap-2 mb-3">
+                  <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center">
+                    <span className="text-blue-600">📱</span>
+                  </div>
+                  <h3 className="text-lg font-bold text-gray-900">
+                    Contact & Inquiries
+                  </h3>
+                </div>
                 
-                <div className="space-y-4">
+                <div className="space-y-3">
                   <a
                     href={`tel:${car.phoneNumber || '+923000000000'}`}
-                    className="flex items-center gap-3 p-3 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 transition-colors group"
+                    className="group flex items-center gap-3 p-3 bg-gradient-to-r from-blue-50 to-cyan-50 text-blue-600 rounded-lg hover:shadow-md transition-all border border-blue-100"
                   >
-                    <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center group-hover:bg-blue-200 transition-colors">
-                      <span className="text-lg">📞</span>
+                    <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-100 to-blue-200 flex items-center justify-center group-hover:scale-110 transition-transform">
+                      <span className="text-base">📞</span>
                     </div>
                     <div>
-                      <div className="font-semibold">Call Now</div>
-                      <div className="text-sm">{car.phoneNumber || '+92 300 0000000'}</div>
+                      <div className="font-semibold text-sm">Call Now</div>
+                      <div className="text-xs text-gray-600">{car.phoneNumber || '+92 300 0000000'}</div>
                     </div>
                   </a>
 
@@ -367,53 +420,65 @@ export default async function VehicleDetails({ params }: { params: { id: string 
                     href={`https://wa.me/${car.whatsappNumber || '923000000000'}?text=${encodeURIComponent(`I'm interested in ${car.make} ${car.model} ${car.year}`)}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="flex items-center gap-3 p-3 bg-green-50 text-green-600 rounded-lg hover:bg-green-100 transition-colors group"
+                    className="group flex items-center gap-3 p-3 bg-gradient-to-r from-green-50 to-emerald-50 text-green-600 rounded-lg hover:shadow-md transition-all border border-green-100"
                   >
-                    <div className="w-10 h-10 rounded-full bg-green-100 flex items-center justify-center group-hover:bg-green-200 transition-colors">
-                      <span className="text-lg">💬</span>
+                    <div className="w-9 h-9 rounded-full bg-gradient-to-br from-green-100 to-green-200 flex items-center justify-center group-hover:scale-110 transition-transform">
+                      <span className="text-base">💬</span>
                     </div>
                     <div>
-                      <div className="font-semibold">WhatsApp</div>
-                      <div className="text-sm">Instant message support</div>
+                      <div className="font-semibold text-sm">WhatsApp</div>
+                      <div className="text-xs text-gray-600">Instant message support</div>
                     </div>
                   </a>
                 </div>
               </div>
 
               {/* Booking Form Card */}
-              <div className="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
-                <div className="p-6 border-b border-gray-100">
-                  <h3 className="text-xl font-bold text-gray-900">
-                    Book This Vehicle
-                  </h3>
-                  <p className="text-sm text-gray-600 mt-1">
-                    Check availability and reserve your dates
-                  </p>
+              {/* <div className="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
+                <div className="p-5 border-b border-gray-100 bg-gradient-to-r from-gray-50 to-white">
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center">
+                      <span className="text-blue-600">📅</span>
+                    </div>
+                    <div>
+                      <h3 className="text-lg font-bold text-gray-900">
+                        Book This Vehicle
+                      </h3>
+                      <p className="text-xs text-gray-600 mt-0.5">
+                        Check availability and reserve your dates
+                      </p>
+                    </div>
+                  </div>
                 </div>
-                <div className="p-6">
+                <div className="p-5">
                   <BookingForm car={car} />
                 </div>
-              </div>
+              </div> */}
             </div>
           </div>
         </div>
 
         {/* CTA Banner */}
-        <div className="mt-12 bg-gradient-to-r from-blue-600 to-cyan-600 rounded-2xl p-8 text-white text-center">
-          <h3 className="text-2xl font-bold mb-3">Need Help Choosing?</h3>
-          <p className="text-blue-100 mb-6 max-w-2xl mx-auto">
+        <div className="mt-8 bg-gradient-to-r from-blue-600 to-cyan-600 rounded-2xl p-6 text-white text-center shadow-xl">
+          <div className="flex items-center justify-center gap-2 mb-2">
+            <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center">
+              <span className="text-lg">❓</span>
+            </div>
+            <h3 className="text-xl font-bold">Need Help Choosing?</h3>
+          </div>
+          <p className="text-blue-100 text-sm mb-4 max-w-2xl mx-auto">
             Our team is available 24/7 to help you find the perfect vehicle for your needs.
           </p>
-          <div className="flex flex-col sm:flex-row gap-3 justify-center">
+          <div className="flex flex-col sm:flex-row gap-2 justify-center">
             <a 
               href="/contact" 
-              className="px-6 py-3 bg-white text-blue-600 font-bold rounded-lg hover:shadow-xl transition-all"
+              className="px-5 py-2.5 bg-white text-blue-600 font-bold rounded-lg hover:shadow-xl transition-all text-sm hover:scale-105 active:scale-95"
             >
               Contact Our Team
             </a>
             <a 
               href="/vehicles" 
-              className="px-6 py-3 bg-transparent border-2 border-white text-white font-bold rounded-lg hover:bg-white/10 transition-all"
+              className="px-5 py-2.5 bg-transparent border border-white text-white font-bold rounded-lg hover:bg-white/10 transition-all text-sm hover:scale-105 active:scale-95"
             >
               Browse All Vehicles
             </a>

@@ -38,21 +38,17 @@ export default function AboutPage() {
 
   const team = [
     {
-      name: "Aisha Khan",
+      name: "Muhammad Uzair",
       role: "Founder & CEO",
-      photo: `https://res.cloudinary.com/${
-        process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || "demo"
-      }/image/upload/v1690000000/samples/people/woman1.jpg`,
-      bio: "Founder with 10+ years experience in travel & rental services.",
+      photo: "https://res.cloudinary.com/dfifdk8if/image/upload/v1764989173/main-rent-a-cars/w8fjbp2s0x4yhswv3dhw.jpg",
+      bio: "Founder with 01+ years experience in development.",
       icon: <FaStar className="text-yellow-500" />,
     },
     {
-      name: "Bilal Ahmed",
+      name: "Black Hat",
       role: "Head of Fleet",
-      photo: `https://res.cloudinary.com/${
-        process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || "demo"
-      }/image/upload/v1690000000/samples/people/man1.jpg`,
-      bio: "Oversees maintenance, safety checks and vehicle acquisition.",
+      photo: "https://res.cloudinary.com/dfifdk8if/image/upload/v1764992870/main-rent-a-cars/ch3oojesvxsxl2kkndnl.jpg",
+      bio: "Oversees maintenance and safety checks.",
       icon: <FaCogs className="text-blue-500" />,
     },
   ];

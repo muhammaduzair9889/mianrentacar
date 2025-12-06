@@ -5,7 +5,7 @@ import FloatingContactButtons from '../components/FloatingContactButtons'
 import MobileNav from '../components/MobileNav'
 
 export const metadata = {
-  title: 'Main Rent A Cars',
+  title: 'Main Rent & Tours',
   description: 'Reliable Cars. Fair Prices. Ready When You Are.',
   viewport: 'width=device-width, initial-scale=1'
 }
@@ -24,7 +24,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               href="/home" 
               className="text-xl font-bold tracking-wide text-blue-700 hover:text-blue-800 transition"
             >
-              Main Rent A Cars
+              Main Rent & Tours
             </Link>
 
             {/* DESKTOP NAV */}
