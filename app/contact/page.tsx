@@ -19,16 +19,36 @@ export default function ContactPage() {
   const onSubmit = async (data: ContactFormData) => {
     setLoading(true)
     setMessage(null)
+    
     try {
+      // First, save to database via API
       const res = await fetch('/api/contact', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data)
       })
       const json = await res.json()
+      
       if (res.ok) {
+        // Create WhatsApp message with all contact info
+        const whatsappMessage = encodeURIComponent(
+          `🚗 *New Contact Form Submission* 🚗\n\n` +
+          `📋 *Name:* ${data.name}\n` +
+          `📧 *Email:* ${data.email}\n` +
+          `📱 *Phone:* ${data.phone || 'Not provided'}\n` +
+          `📝 *Subject:* ${data.subject}\n\n` +
+          `💬 *Message:*\n${data.message}\n\n` +
+          `📅 *Submitted on:* ${new Date().toLocaleString('en-PK', { timeZone: 'Asia/Karachi' })}`
+        )
+        
+        const whatsappNumber = '923204813073'
+        const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${whatsappMessage}`
+        
+        // Open WhatsApp in new tab
+        window.open(whatsappUrl, '_blank')
+        
         setMessage({
-          text: 'Message sent successfully! We will contact you within 24 hours.',
+          text: 'Message sent successfully! Opening WhatsApp to send details...',
           type: 'success'
         })
         reset()
@@ -80,8 +100,8 @@ export default function ContactPage() {
         </svg>
       ),
       title: "Phone Number",
-      details: "+92 300 0000000",
-      href: "tel:+923000000000",
+      details: "+92 320 4813073",
+      href: "tel:+923204813073",
       color: "bg-blue-100 text-blue-600"
     },
     {
@@ -91,8 +111,8 @@ export default function ContactPage() {
         </svg>
       ),
       title: "Email Address",
-      details: "info@mainrentacars.com",
-      href: "mailto:info@mainrentacars.com",
+      details: "muhammaduzair9889@gmail.com",
+      href: "mailto:muhammaduzair9889@gmail.com",
       color: "bg-blue-100 text-blue-600"
     },
     {
@@ -103,7 +123,7 @@ export default function ContactPage() {
         </svg>
       ),
       title: "Office Location",
-      details: "123 Main Street, City Center",
+      details: "Dilsshad Street, Daroghe Wala, Lahore",
       href: "https://maps.app.goo.gl/UWysnKHVSpLnRE937?g_st=aw",
       color: "bg-blue-100 text-blue-600"
     },
@@ -157,7 +177,7 @@ export default function ContactPage() {
           <path fillRule="evenodd" d="M12 2C6.477 2 2 6.477 2 12c0 1.986.625 3.827 1.688 5.343L2 22l4.657-1.688A9.946 9.946 0 0012 22c5.523 0 10-4.477 10-10S17.523 2 12 2zm0 18a8 8 0 01-4.147-1.106L6.5 19.5l.606-1.653A7.96 7.96 0 014 12c0-4.418 3.582-8 8-8s8 3.582 8 8-3.582 8-8 8zm3.5-11.5c-.21 0-.42.01-.628.04a.75.75 0 01-.112-1.492 5.5 5.5 0 016.028 6.028.75.75 0 01-1.492.112A4 4 0 0015.5 8.5zm-2 2a.75.75 0 01.75.75 1 1 0 002 0 2.75 2.75 0 10-2.75 2.75.75.75 0 010-1.5 1.25 1.25 0 110-2.5.75.75 0 01.75-.75z" clipRule="evenodd" />
         </svg>
       ),
-      href: "https://wa.me/923000000000",
+      href: "https://wa.me/923204813073",
       color: "bg-green-500 text-white hover:bg-green-600"
     }
   ]
@@ -303,7 +323,7 @@ export default function ContactPage() {
                   Get in <span style={{ color: theme.primary }}>Touch</span>
                 </h2>
                 <p className="text-lg" style={{ color: theme.textSecondary }}>
-                  Fill out the form below and we'll get back to you as soon as possible.
+                  Fill out the form below and we'll get back to you as soon as possible. Your details will also be sent via WhatsApp.
                 </p>
               </div>
 
@@ -484,7 +504,7 @@ export default function ContactPage() {
                 {/* Privacy Note */}
                 <div className="bg-blue-50 rounded-xl p-4 border border-blue-100">
                   <p className="text-sm text-center" style={{ color: theme.textSecondary }}>
-                    By submitting this form, you agree to our privacy policy. We promise not to spam you.
+                    By submitting this form, your message will be saved in our system and opened in WhatsApp for immediate communication.
                   </p>
                 </div>
               </form>
@@ -531,10 +551,10 @@ export default function ContactPage() {
             Call us now for instant support. Our team is ready to help you 24/7.
           </p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
-            <a href="tel:+923000000000" className="px-6 py-3 bg-white text-blue-600 font-bold rounded-lg hover:shadow-xl transition-all">
-              Call Now: +92 300 0000000
+            <a href="tel:+923204813073" className="px-6 py-3 bg-white text-blue-600 font-bold rounded-lg hover:shadow-xl transition-all">
+              Call Now: +92 320 4813073
             </a>
-            <a href="https://wa.me/923000000000" target="_blank" rel="noreferrer" className="px-6 py-3 bg-transparent border-2 border-white text-white font-bold rounded-lg hover:bg-white/10 transition-all">
+            <a href="https://wa.me/923204813073" target="_blank" rel="noreferrer" className="px-6 py-3 bg-transparent border-2 border-white text-white font-bold rounded-lg hover:bg-white/10 transition-all">
               WhatsApp Us
             </a>
           </div>

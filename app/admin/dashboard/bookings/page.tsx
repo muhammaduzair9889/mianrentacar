@@ -16,27 +16,34 @@ import {
   RefreshCw,
   Filter,
   Download,
-  Eye,
-  Edit,
-  Trash2,
   CheckCircle,
   XCircle,
   AlertCircle,
   Search,
-  MoreVertical,
   TrendingUp,
   ChevronDown,
   ChevronUp,
   X
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
+import jsPDF from 'jspdf'
 
 const DURATION_UNITS = ['hours', 'days', 'weeks']
 const STATUS_OPTIONS = [
-  { value: 'pending', label: 'Pending', color: 'bg-yellow-100 text-yellow-800', icon: AlertCircle },
-  { value: 'confirmed', label: 'Confirmed', color: 'bg-green-100 text-green-800', icon: CheckCircle },
-  { value: 'cancelled', label: 'Cancelled', color: 'bg-red-100 text-red-800', icon: XCircle },
+  { value: 'pending', label: 'Pending', color: 'bg-yellow-100 text-yellow-800 border-yellow-200', icon: AlertCircle },
+  { value: 'confirmed', label: 'Confirmed', color: 'bg-green-100 text-green-800 border-green-200', icon: CheckCircle },
+  { value: 'cancelled', label: 'Cancelled', color: 'bg-red-100 text-red-800 border-red-200', icon: XCircle },
 ]
+
+// Declare jsPDF autoTable
+declare module 'jspdf' {
+  interface jsPDF {
+    autoTable: (options: any) => jsPDF
+    lastAutoTable?: {
+      finalY: number
+    }
+  }
+}
 
 function AdminBookingsContent() {
   const router = useRouter()
@@ -60,7 +67,6 @@ function AdminBookingsContent() {
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
   const [showAddBookingModal, setShowAddBookingModal] = useState(false)
-  const [selectedBooking, setSelectedBooking] = useState<any>(null)
   const [showMobileFilters, setShowMobileFilters] = useState(false)
   const [dateRangeFilter, setDateRangeFilter] = useState({
     startDate: '',
@@ -76,14 +82,31 @@ function AdminBookingsContent() {
     setLoading(true)
     try {
       const res = await fetch('/api/admin/bookings')
+      if (!res.ok) {
+        throw new Error(`HTTP error! status: ${res.status}`)
+      }
+      
+      const contentType = res.headers.get('content-type')
+      if (!contentType || !contentType.includes('application/json')) {
+        const text = await res.text()
+        console.error('Non-JSON response:', text.substring(0, 200))
+        throw new Error('Server returned non-JSON response')
+      }
+      
       const json = await res.json()
+      
+      if (!json.success) {
+        throw new Error(json.message || 'Failed to load bookings')
+      }
+      
       // Sort bookings by creation date descending (newest first)
       const sortedBookings = (json.data || []).sort((a: any, b: any) => {
         return new Date(b.createdAt || b.startDate).getTime() - new Date(a.createdAt || a.startDate).getTime()
       })
       setBookings(sortedBookings)
-    } catch (err) {
+    } catch (err: any) {
       console.error('Error loading bookings:', err)
+      alert(`Error loading bookings: ${err.message}`)
     } finally {
       setLoading(false)
     }
@@ -101,14 +124,20 @@ function AdminBookingsContent() {
 
   async function updateStatus(id: string, status: string) {
     try {
-      await fetch(`/api/bookings/${id}`, { 
+      const res = await fetch(`/api/bookings/${id}`, { 
         method: 'PUT', 
-        headers: { 'content-type': 'application/json' }, 
+        headers: { 'Content-Type': 'application/json' }, 
         body: JSON.stringify({ status }) 
       })
-      load()
+      const data = await res.json()
+      if (data.success) {
+        load() // Refresh the list
+      } else {
+        alert(`Error: ${data.message}`)
+      }
     } catch (err) {
       console.error('Error updating status:', err)
+      alert('Failed to update booking status')
     }
   }
 
@@ -144,13 +173,20 @@ function AdminBookingsContent() {
       
       const res = await fetch('/api/admin/bookings', { 
         method: 'POST', 
-        headers: { 'content-type': 'application/json' }, 
+        headers: { 'Content-Type': 'application/json' }, 
         body: JSON.stringify(payload) 
       })
+      
+      const contentType = res.headers.get('content-type')
+      if (!contentType || !contentType.includes('application/json')) {
+        const text = await res.text()
+        console.error('Non-JSON response:', text.substring(0, 200))
+        throw new Error('Server returned non-JSON response')
+      }
+      
       const json = await res.json()
       
       if (res.ok && json.success) {
-        // Success notification would go here
         resetForm()
         setShowAddBookingModal(false)
         load()
@@ -158,22 +194,11 @@ function AdminBookingsContent() {
       } else {
         alert(json.message || 'Failed to add booking')
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('Error adding booking:', err)
-      alert('An error occurred while adding the booking')
+      alert(`Error: ${err.message}`)
     } finally {
       setLoading(false)
-    }
-  }
-
-  async function deleteBooking(id: string) {
-    if (!confirm('Are you sure you want to delete this booking? This action cannot be undone.')) return
-    
-    try {
-      await fetch(`/api/admin/bookings/${id}`, { method: 'DELETE' })
-      load()
-    } catch (err) {
-      console.error('Error deleting booking:', err)
     }
   }
 
@@ -183,7 +208,8 @@ function AdminBookingsContent() {
       booking.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       booking.email?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       booking.phone?.includes(searchQuery) ||
-      booking.vehicleId?.name?.toLowerCase().includes(searchQuery.toLowerCase())
+      (booking.vehicleId?.make && booking.vehicleId?.make.toLowerCase().includes(searchQuery.toLowerCase())) ||
+      (booking.vehicleId?.model && booking.vehicleId?.model.toLowerCase().includes(searchQuery.toLowerCase()))
     
     const matchesStatus = statusFilter === 'all' || booking.status === statusFilter
     
@@ -223,7 +249,7 @@ function AdminBookingsContent() {
     })}`
   }
 
-  // Handle Add Booking button click - OPEN MODAL
+  // Handle Add Booking button click
   const handleAddBookingClick = () => {
     setShowAddBookingModal(true)
   }
@@ -233,22 +259,329 @@ function AdminBookingsContent() {
     setDateRangeFilter({ startDate: '', endDate: '' })
   }
 
+  // Export bookings as PDF - OPTIMIZED COLUMN WIDTHS
+  const exportBookingsPDF = () => {
+    try {
+      // Initialize PDF in landscape for better width
+      const doc = new jsPDF('l', 'mm', 'a4');
+      
+      // Title
+      doc.setFontSize(18);
+      doc.setTextColor(40, 40, 40);
+      doc.text('Car Rental Bookings Report', 14, 20);
+      
+      // Subtitle
+      doc.setFontSize(10);
+      doc.setTextColor(100, 100, 100);
+      doc.text(`Generated: ${new Date().toLocaleDateString()} ${new Date().toLocaleTimeString()}`, 14, 28);
+      
+      // Filters info
+      let yPos = 36;
+      
+      if (statusFilter !== 'all') {
+        const statusLabel = STATUS_OPTIONS.find(s => s.value === statusFilter)?.label || statusFilter;
+        doc.text(`Status: ${statusLabel}`, 14, yPos);
+        yPos += 6;
+      }
+      
+      if (dateRangeFilter.startDate || dateRangeFilter.endDate) {
+        const startDate = dateRangeFilter.startDate || 'Any';
+        const endDate = dateRangeFilter.endDate || 'Any';
+        doc.text(`Date Range: ${startDate} to ${endDate}`, 14, yPos);
+        yPos += 6;
+      }
+      
+      if (searchQuery) {
+        doc.text(`Search: "${searchQuery}"`, 14, yPos);
+        yPos += 6;
+      }
+      
+      doc.text(`Total Bookings: ${filteredBookings.length}`, 14, yPos);
+      yPos += 10;
+      
+      // Check if there are bookings to export
+      if (filteredBookings.length === 0) {
+        doc.setFontSize(12);
+        doc.setTextColor(150, 150, 150);
+        doc.text('No bookings found to export.', 14, yPos);
+        doc.save(`bookings-report-empty-${new Date().toISOString().split('T')[0]}.pdf`);
+        return;
+      }
+      
+      // Prepare table data with optimized column widths
+      const tableData = filteredBookings.map(booking => {
+        const vehicleInfo = booking.vehicleId 
+          ? `${booking.vehicleId.make || ''} ${booking.vehicleId.model || ''}`.trim()
+          : 'N/A';
+        
+        const status = booking.status 
+          ? booking.status.charAt(0).toUpperCase() + booking.status.slice(1)
+          : 'N/A';
+        
+        const totalPrice = booking.totalPrice || 0;
+        
+        return [
+          booking.name || 'N/A',
+          booking.email || 'N/A',
+          booking.phone || 'N/A',
+          vehicleInfo,
+          formatDate(booking.startDate),
+          formatDate(booking.endDate),
+          status,
+          `PKR ${totalPrice.toLocaleString()}`
+        ];
+      });
+      
+      // Define table columns
+      const headers = [['Customer', 'Email', 'Phone', 'Vehicle', 'Start Date', 'End Date', 'Status', 'Total']];
+      
+      // Dynamically import autoTable
+      import('jspdf-autotable').then((autoTableModule) => {
+        // Apply autoTable plugin
+        const autoTable = autoTableModule.default;
+        
+        // Calculate page width (landscape A4 is 297mm)
+        const pageWidth = 297;
+        const margin = 10; // Reduced margin from 14mm to 10mm for more space
+        const availableWidth = pageWidth - (margin * 2);
+        
+        // OPTIMIZED COLUMN WIDTHS - Balanced distribution
+        // Total available width: 297 - 20 = 277mm
+        const columnWidths = {
+          0: 30,  // Customer (increased from 25)
+          1: 45,  // Email (increased from 35)
+          2: 28,  // Phone (increased from 22)
+          3: 38,  // Vehicle (slightly increased)
+          4: 25,  // Start Date
+          5: 25,  // End Date
+          6: 20,  // Status
+          7: 28   // Total (slightly reduced to balance)
+        };
+        
+        // Verify total width
+        const totalWidth = Object.values(columnWidths).reduce((a, b) => a + b, 0);
+        
+        // Add table with optimized column widths
+        autoTable(doc, {
+          head: headers,
+          body: tableData,
+          startY: yPos,
+          theme: 'grid',
+          headStyles: {
+            fillColor: [59, 130, 246], // Blue color
+            textColor: 255,
+            fontSize: 9,
+            fontStyle: 'bold',
+            halign: 'center',
+            cellPadding: 2
+          },
+          bodyStyles: {
+            fontSize: 8,
+            textColor: [40, 40, 40],
+            cellPadding: 2,
+          //  lineHeight: 1.2
+          },
+          alternateRowStyles: {
+            fillColor: [248, 250, 252]
+          },
+          margin: { top: yPos, left: margin, right: margin }, // Balanced margins
+          styles: {
+            overflow: 'linebreak',
+            cellWidth: 'wrap',
+            lineWidth: 0.1,
+            lineColor: [200, 200, 200],
+            font: 'helvetica'
+          },
+          columnStyles: {
+            0: { 
+              cellWidth: columnWidths[0], 
+              halign: 'left',
+              valign: 'middle'
+            }, // Customer
+            1: { 
+              cellWidth: columnWidths[1], 
+              halign: 'left',
+              valign: 'middle',
+              fontStyle: 'normal'
+            }, // Email
+            2: { 
+              cellWidth: columnWidths[2], 
+              halign: 'left',
+              valign: 'middle'
+            }, // Phone
+            3: { 
+              cellWidth: columnWidths[3], 
+              halign: 'left',
+              valign: 'middle'
+            }, // Vehicle
+            4: { 
+              cellWidth: columnWidths[4], 
+              halign: 'center',
+              valign: 'middle'
+            }, // Start Date
+            5: { 
+              cellWidth: columnWidths[5], 
+              halign: 'center',
+              valign: 'middle'
+            }, // End Date
+            6: { 
+              cellWidth: columnWidths[6], 
+              halign: 'center',
+              valign: 'middle'
+            }, // Status
+            7: { 
+              cellWidth: columnWidths[7], 
+              halign: 'right',
+              valign: 'middle',
+              fontStyle: 'bold'
+            }  // Total
+          },
+          didDrawPage: function (data: any) {
+            // Add page number
+            const pageCount = doc.getNumberOfPages();
+            doc.setFontSize(8);
+            doc.setTextColor(150, 150, 150);
+            doc.text(
+              `Page ${data.pageNumber} of ${pageCount}`,
+              doc.internal.pageSize.width / 2,
+              doc.internal.pageSize.height - 10,
+              { align: 'center' }
+            );
+          }
+        });
+        
+        // Get final Y position after table
+        const finalY = (doc as any).lastAutoTable?.finalY || yPos + 50;
+        
+        // Add summary section
+        doc.setFontSize(12);
+        doc.setTextColor(40, 40, 40);
+        doc.text('Summary', margin, finalY + 10);
+        
+        doc.setFontSize(10);
+        doc.text(`Total Bookings: ${filteredBookings.length}`, margin, finalY + 20);
+        doc.text(`Total Revenue: PKR ${stats.totalRevenue.toLocaleString()}`, margin, finalY + 28);
+        doc.text(`Total Profit: PKR ${stats.totalProfit.toLocaleString()}`, margin, finalY + 36);
+        
+        // Add footer
+        doc.setFontSize(8);
+        doc.setTextColor(150, 150, 150);
+        doc.text(
+          `Car Rental Admin System • Generated on ${new Date().toLocaleDateString()}`,
+          doc.internal.pageSize.width / 2,
+          doc.internal.pageSize.height - 5,
+          { align: 'center' }
+        );
+        
+        // Save the PDF
+        const fileName = `bookings-report-${new Date().toISOString().split('T')[0]}.pdf`;
+        doc.save(fileName);
+      }).catch(error => {
+        console.error('Error loading autoTable:', error);
+        // Fallback: Simple PDF without table
+        doc.setFontSize(12);
+        doc.setTextColor(40, 40, 40);
+        doc.text('Bookings Report', 14, yPos);
+        yPos += 10;
+        
+        // Create a simple table manually with optimized layout
+        const simpleHeaders = ['No.', 'Customer', 'Email', 'Phone', 'Vehicle', 'Total'];
+        doc.setFontSize(9);
+        doc.setTextColor(100, 100, 100);
+        
+        // Calculate positions for balanced layout
+        const positions = {
+          no: 14,
+          customer: 25,
+          email: 70,
+          phone: 130,
+          vehicle: 160,
+          total: 220
+        };
+        
+        // Headers
+        doc.text(simpleHeaders[0], positions.no, yPos);
+        doc.text(simpleHeaders[1], positions.customer, yPos);
+        doc.text(simpleHeaders[2], positions.email, yPos);
+        doc.text(simpleHeaders[3], positions.phone, yPos);
+        doc.text(simpleHeaders[4], positions.vehicle, yPos);
+        doc.text(simpleHeaders[5], positions.total, yPos);
+        
+        yPos += 8;
+        doc.setDrawColor(200, 200, 200);
+        doc.line(14, yPos, 280, yPos);
+        yPos += 6;
+        
+        // Data rows
+        doc.setFontSize(8);
+        doc.setTextColor(40, 40, 40);
+        
+        filteredBookings.forEach((booking, index) => {
+          if (yPos > 180) {
+            doc.addPage();
+            yPos = 20;
+            // Headers for new page
+            doc.setFontSize(9);
+            doc.setTextColor(100, 100, 100);
+            doc.text(simpleHeaders[0], positions.no, yPos);
+            doc.text(simpleHeaders[1], positions.customer, yPos);
+            doc.text(simpleHeaders[2], positions.email, yPos);
+            doc.text(simpleHeaders[3], positions.phone, yPos);
+            doc.text(simpleHeaders[4], positions.vehicle, yPos);
+            doc.text(simpleHeaders[5], positions.total, yPos);
+            yPos += 8;
+            doc.line(14, yPos, 280, yPos);
+            yPos += 6;
+            doc.setFontSize(8);
+            doc.setTextColor(40, 40, 40);
+          }
+          
+          const vehicleInfo = booking.vehicleId 
+            ? `${booking.vehicleId.make || ''} ${booking.vehicleId.model || ''}`.trim()
+            : 'N/A';
+          
+          doc.text(`${index + 1}.`, positions.no, yPos);
+          doc.text((booking.name || 'N/A').substring(0, 15), positions.customer, yPos); // Limit length
+          doc.text((booking.email || 'N/A').substring(0, 20), positions.email, yPos); // Limit length
+          doc.text(booking.phone || 'N/A', positions.phone, yPos);
+          doc.text(vehicleInfo.substring(0, 25), positions.vehicle, yPos); // Limit length
+          doc.text(`PKR ${(booking.totalPrice || 0).toLocaleString()}`, positions.total, yPos);
+          yPos += 8;
+        });
+        
+        // Add summary
+        doc.setFontSize(10);
+        doc.setTextColor(40, 40, 40);
+        doc.text('Summary:', 14, yPos + 10);
+        doc.text(`Total Bookings: ${filteredBookings.length}`, 14, yPos + 20);
+        doc.text(`Total Revenue: PKR ${stats.totalRevenue.toLocaleString()}`, 14, yPos + 30);
+        
+        const fileName = `bookings-report-simple-${new Date().toISOString().split('T')[0]}.pdf`;
+        doc.save(fileName);
+      });
+      
+    } catch (error) {
+      console.error('Error generating PDF:', error);
+      alert('Error generating PDF report. Please try again or check the console for details.');
+    }
+  }
+
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
       {/* Header */}
-      <div className="bg-white border-b shadow-sm">
+      <div className="bg-gradient-to-r from-blue-600 to-blue-700 text-white shadow-lg">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-4">
               <a 
                 href="/admin/dashboard" 
-                className="p-2 hover:bg-blue-50 rounded-xl transition-all duration-200 group"
+                className="p-2 hover:bg-blue-500/20 rounded-xl transition-all duration-200 group"
               >
-                <ChevronLeft className="h-5 w-5 text-blue-600 group-hover:-translate-x-1 transition-transform" />
+                <ChevronLeft className="h-5 w-5 text-white group-hover:-translate-x-1 transition-transform" />
               </a>
               <div>
-                <h1 className="text-2xl font-bold text-gray-900">Bookings Management</h1>
-                <p className="text-gray-600 text-sm mt-1">
+                <h1 className="text-2xl font-bold">Bookings Management</h1>
+                <p className="text-blue-100 text-sm mt-1">
                   Manage and track all vehicle bookings
                 </p>
               </div>
@@ -257,14 +590,21 @@ function AdminBookingsContent() {
             <div className="flex items-center gap-2">
               <button
                 onClick={load}
-                className="px-3 py-2 bg-gray-100 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-200 transition-all flex items-center gap-2"
+                className="px-3 py-2 bg-white/20 text-white rounded-lg text-sm font-medium hover:bg-white/30 transition-all flex items-center gap-2 backdrop-blur-sm"
               >
                 <RefreshCw size={16} />
                 Refresh
               </button>
               <button
+                onClick={exportBookingsPDF}
+                className="px-3 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700 transition-all flex items-center gap-2 shadow-sm hover:shadow-md"
+              >
+                <Download size={16} />
+                Export PDF
+              </button>
+              <button
                 onClick={handleAddBookingClick}
-                className="px-4 py-2 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-lg text-sm font-medium hover:shadow-lg hover:shadow-blue-600/25 transition-all flex items-center gap-2"
+                className="px-4 py-2 bg-white text-blue-600 rounded-lg text-sm font-medium hover:shadow-lg hover:shadow-white/20 transition-all flex items-center gap-2 font-semibold"
               >
                 <Plus size={16} />
                 Add Booking
@@ -278,76 +618,76 @@ function AdminBookingsContent() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Stats Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mb-6 sm:mb-8">
-          <div className="bg-gradient-to-br from-blue-50 to-white rounded-xl sm:rounded-2xl border border-blue-100 p-4 sm:p-6">
+          <div className="bg-white rounded-2xl border border-blue-100 p-6 shadow-sm">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs sm:text-sm font-medium text-gray-600">Total Bookings</p>
-                <div className="text-xl sm:text-2xl lg:text-3xl font-bold text-gray-900 mt-1 sm:mt-2">
+                <p className="text-sm font-medium text-gray-600">Total Bookings</p>
+                <div className="text-2xl lg:text-3xl font-bold text-gray-900 mt-2">
                   {stats.total}
                 </div>
               </div>
-              <div className="p-2 sm:p-3 bg-blue-100 rounded-lg sm:rounded-xl">
-                <Calendar className="h-5 w-5 sm:h-6 sm:w-6 text-blue-600" />
+              <div className="p-3 bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl">
+                <Calendar className="h-6 w-6 text-white" />
               </div>
             </div>
           </div>
 
-          <div className="bg-gradient-to-br from-green-50 to-white rounded-xl sm:rounded-2xl border border-green-100 p-4 sm:p-6">
+          <div className="bg-white rounded-2xl border border-green-100 p-6 shadow-sm">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs sm:text-sm font-medium text-gray-600">Total Revenue</p>
-                <div className="text-xl sm:text-2xl lg:text-3xl font-bold text-gray-900 mt-1 sm:mt-2">
+                <p className="text-sm font-medium text-gray-600">Total Revenue</p>
+                <div className="text-2xl lg:text-3xl font-bold text-gray-900 mt-2">
                   {formatCurrency(stats.totalRevenue)}
                 </div>
               </div>
-              <div className="p-2 sm:p-3 bg-green-100 rounded-lg sm:rounded-xl">
-                <DollarSign className="h-5 w-5 sm:h-6 sm:w-6 text-green-600" />
+              <div className="p-3 bg-gradient-to-br from-green-500 to-green-600 rounded-xl">
+                <DollarSign className="h-6 w-6 text-white" />
               </div>
             </div>
           </div>
 
-          <div className="bg-gradient-to-br from-purple-50 to-white rounded-xl sm:rounded-2xl border border-purple-100 p-4 sm:p-6">
+          <div className="bg-white rounded-2xl border border-purple-100 p-6 shadow-sm">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs sm:text-sm font-medium text-gray-600">Confirmed</p>
-                <div className="text-xl sm:text-2xl lg:text-3xl font-bold text-gray-900 mt-1 sm:mt-2">
+                <p className="text-sm font-medium text-gray-600">Confirmed</p>
+                <div className="text-2xl lg:text-3xl font-bold text-gray-900 mt-2">
                   {stats.confirmed}
                 </div>
-                <div className="text-xs sm:text-sm text-gray-500 mt-1 sm:mt-2">
+                <div className="text-xs text-gray-500 mt-2">
                   {stats.pending} pending • {stats.cancelled} cancelled
                 </div>
               </div>
-              <div className="p-2 sm:p-3 bg-purple-100 rounded-lg sm:rounded-xl">
-                <CheckCircle className="h-5 w-5 sm:h-6 sm:w-6 text-purple-600" />
+              <div className="p-3 bg-gradient-to-br from-purple-500 to-purple-600 rounded-xl">
+                <CheckCircle className="h-6 w-6 text-white" />
               </div>
             </div>
           </div>
 
-          <div className="bg-gradient-to-br from-amber-50 to-white rounded-xl sm:rounded-2xl border border-amber-100 p-4 sm:p-6">
+          <div className="bg-white rounded-2xl border border-amber-100 p-6 shadow-sm">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs sm:text-sm font-medium text-gray-600">Total Profit</p>
-                <div className="text-xl sm:text-2xl lg:text-3xl font-bold text-gray-900 mt-1 sm:mt-2">
+                <p className="text-sm font-medium text-gray-600">Total Profit</p>
+                <div className="text-2xl lg:text-3xl font-bold text-gray-900 mt-2">
                   {formatCurrency(stats.totalProfit)}
                 </div>
               </div>
-              <div className="p-2 sm:p-3 bg-amber-100 rounded-lg sm:rounded-xl">
-                <TrendingUp className="h-5 w-5 sm:h-6 sm:w-6 text-amber-600" />
+              <div className="p-3 bg-gradient-to-br from-amber-500 to-amber-600 rounded-xl">
+                <TrendingUp className="h-6 w-6 text-white" />
               </div>
             </div>
           </div>
         </div>
 
         {/* Filters and Search */}
-        <div className="bg-white rounded-xl sm:rounded-2xl border border-gray-200 p-4 sm:p-6 mb-4 sm:mb-6 shadow-sm">
+        <div className="bg-white rounded-2xl border border-gray-200 p-6 mb-6 shadow-sm">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="p-2 bg-gray-100 rounded-lg">
-                <Filter className="h-5 w-5 text-gray-600" />
+              <div className="p-2 bg-blue-50 rounded-lg">
+                <Filter className="h-5 w-5 text-blue-600" />
               </div>
               <div>
-                <h3 className="font-semibold text-gray-900 text-sm sm:text-base">Filter Bookings</h3>
-                <p className="text-xs sm:text-sm text-gray-500">Search and filter by various criteria</p>
+                <h3 className="font-semibold text-gray-900">Filter Bookings</h3>
+                <p className="text-sm text-gray-500">Search and filter by various criteria</p>
               </div>
             </div>
             
@@ -356,7 +696,7 @@ function AdminBookingsContent() {
               <div className="lg:hidden mb-3">
                 <button
                   onClick={() => setShowMobileFilters(!showMobileFilters)}
-                  className="w-full flex items-center justify-between p-3 bg-gray-50 rounded-lg text-sm font-medium text-gray-700"
+                  className="w-full flex items-center justify-between p-3 bg-gray-50 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-100"
                 >
                   <span>Filter Options</span>
                   {showMobileFilters ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
@@ -366,13 +706,13 @@ function AdminBookingsContent() {
               {/* Search and Filters */}
               <div className="space-y-3 sm:space-y-0 sm:flex sm:items-center sm:gap-3">
                 <div className="relative">
-                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 sm:h-5 sm:w-5 text-gray-400" />
+                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search bookings..."
-                    className="pl-9 sm:pl-10 pr-4 py-2 sm:py-2.5 w-full border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
+                    placeholder="Search by name, email, phone, or vehicle..."
+                    className="pl-10 pr-4 py-2.5 w-full border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
                   />
                 </div>
                 
@@ -380,10 +720,10 @@ function AdminBookingsContent() {
                 <div className="hidden lg:flex gap-2">
                   <button
                     onClick={() => setStatusFilter('all')}
-                    className={`px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap ${
+                    className={`px-4 py-2 rounded-lg text-sm font-medium transition-all whitespace-nowrap ${
                       statusFilter === 'all' 
-                        ? 'bg-blue-100 text-blue-700' 
-                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                        ? 'bg-blue-100 text-blue-700 border border-blue-200' 
+                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200 border border-transparent'
                     }`}
                   >
                     All
@@ -394,22 +734,21 @@ function AdminBookingsContent() {
                       <button
                         key={option.value}
                         onClick={() => setStatusFilter(option.value)}
-                        className={`px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors flex items-center gap-1 sm:gap-2 whitespace-nowrap ${
+                        className={`px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 whitespace-nowrap ${
                           statusFilter === option.value 
-                            ? option.color 
-                            : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                            ? `${option.color} border` 
+                            : 'bg-gray-100 text-gray-700 hover:bg-gray-200 border border-transparent'
                         }`}
                       >
-                        <Icon size={14} className="sm:w-4 sm:h-4" />
-                        <span className="hidden sm:inline">{option.label}</span>
-                        <span className="sm:hidden">{option.label.charAt(0)}</span>
+                        <Icon size={16} />
+                        <span>{option.label}</span>
                       </button>
                     )
                   })}
                 </div>
               </div>
 
-              {/* Date Range Filter - Always visible */}
+              {/* Date Range Filter */}
               <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <div>
                   <label className="block text-xs text-gray-500 mb-1">From Date</label>
@@ -454,7 +793,7 @@ function AdminBookingsContent() {
                         onClick={() => setStatusFilter('all')}
                         className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
                           statusFilter === 'all' 
-                            ? 'bg-blue-100 text-blue-700' 
+                            ? 'bg-blue-100 text-blue-700 border border-blue-200' 
                             : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                         }`}
                       >
@@ -468,7 +807,7 @@ function AdminBookingsContent() {
                             onClick={() => setStatusFilter(option.value)}
                             className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-2 ${
                               statusFilter === option.value 
-                                ? option.color 
+                                ? `${option.color} border` 
                                 : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                             }`}
                           >
@@ -486,8 +825,8 @@ function AdminBookingsContent() {
         </div>
 
         {/* Bookings List */}
-        <div className="bg-white rounded-xl sm:rounded-2xl border border-gray-200 overflow-hidden shadow-lg">
-          <div className="p-4 sm:p-6 border-b border-gray-200">
+        <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-lg">
+          <div className="p-6 border-b border-gray-200">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-center gap-3">
                 <div className="p-2 bg-blue-100 rounded-lg">
@@ -511,8 +850,8 @@ function AdminBookingsContent() {
 
           {/* Loading State */}
           {loading && (
-            <div className="p-8 sm:p-12 text-center">
-              <div className="inline-block animate-spin rounded-full h-8 w-8 sm:h-10 sm:w-10 border-b-2 border-blue-600"></div>
+            <div className="p-12 text-center">
+              <div className="inline-block animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600"></div>
               <p className="mt-3 text-gray-600">Loading bookings...</p>
             </div>
           )}
@@ -520,12 +859,12 @@ function AdminBookingsContent() {
           {/* Bookings Grid/List */}
           <div className="divide-y divide-gray-200">
             {filteredBookings.length === 0 ? (
-              <div className="p-8 sm:p-12 text-center">
-                <div className="w-16 h-16 sm:w-20 sm:h-20 mx-auto mb-4 sm:mb-6 rounded-full bg-gradient-to-br from-gray-100 to-gray-200 flex items-center justify-center">
-                  <Calendar className="h-8 w-8 sm:h-10 sm:w-10 text-gray-400" />
+              <div className="p-12 text-center">
+                <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-gradient-to-br from-gray-100 to-gray-200 flex items-center justify-center">
+                  <Calendar className="h-10 w-10 text-gray-400" />
                 </div>
-                <h3 className="text-lg sm:text-xl font-semibold text-gray-900 mb-2">No bookings found</h3>
-                <p className="text-gray-600 max-w-md mx-auto mb-4 sm:mb-6 text-sm sm:text-base">
+                <h3 className="text-xl font-semibold text-gray-900 mb-2">No bookings found</h3>
+                <p className="text-gray-600 max-w-md mx-auto mb-6">
                   {searchQuery || statusFilter !== 'all' || dateRangeFilter.startDate || dateRangeFilter.endDate
                     ? 'Try adjusting your search or filter criteria'
                     : 'No bookings have been created yet. Start by adding your first booking.'}
@@ -533,7 +872,7 @@ function AdminBookingsContent() {
                 {!searchQuery && statusFilter === 'all' && !dateRangeFilter.startDate && !dateRangeFilter.endDate && (
                   <button
                     onClick={handleAddBookingClick}
-                    className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm sm:text-base"
+                    className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
                   >
                     Add First Booking
                   </button>
@@ -545,72 +884,75 @@ function AdminBookingsContent() {
                 const statusColor = STATUS_OPTIONS.find(s => s.value === booking.status)?.color || 'bg-gray-100 text-gray-800'
                 
                 return (
-                  <div key={booking._id} className="p-4 sm:p-6 hover:bg-gray-50 transition-colors">
-                    <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+                  <div key={booking._id} className="p-6 hover:bg-gray-50 transition-colors group relative">
+                    <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-6">
                       {/* Booking Info */}
                       <div className="flex-1">
-                        <div className="flex items-start gap-3 sm:gap-4">
-                          <div className={`p-2 sm:p-3 rounded-lg sm:rounded-xl ${statusColor} flex-shrink-0`}>
-                            <StatusIcon className="h-5 w-5 sm:h-6 sm:w-6" />
+                        <div className="flex items-start gap-4">
+                          <div className={`p-3 rounded-xl ${statusColor} border flex-shrink-0`}>
+                            <StatusIcon className="h-6 w-6" />
                           </div>
                           
                           <div className="flex-1 min-w-0">
-                            <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 mb-3">
-                              <h4 className="font-semibold text-gray-900 text-sm sm:text-base truncate">{booking.name}</h4>
-                              <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+                            <div className="flex flex-col sm:flex-row sm:items-center gap-2 mb-4">
+                              <h4 className="font-semibold text-gray-900 truncate">{booking.name}</h4>
+                              <div className="flex items-center gap-3 flex-wrap">
                                 {booking.email && (
-                                  <span className="text-xs sm:text-sm text-gray-500 flex items-center gap-1">
-                                    <Mail size={12} className="sm:w-3 sm:h-3" />
+                                  <span className="text-sm text-gray-500 flex items-center gap-1">
+                                    <Mail size={14} />
                                     <span className="truncate">{booking.email}</span>
                                   </span>
                                 )}
                                 {booking.phone && (
-                                  <span className="text-xs sm:text-sm text-gray-500 flex items-center gap-1">
-                                    <Phone size={12} className="sm:w-3 sm:h-3" />
+                                  <span className="text-sm text-gray-500 flex items-center gap-1">
+                                    <Phone size={14} />
                                     {booking.phone}
                                   </span>
                                 )}
                               </div>
                             </div>
                             
-                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                               <div>
-                                <div className="text-xs sm:text-sm text-gray-500">Vehicle</div>
-                                <div className="font-medium text-gray-900 text-sm sm:text-base flex items-center gap-1 sm:gap-2 truncate">
-                                  <Car size={14} className="sm:w-4 sm:h-4 flex-shrink-0" />
-                                  <span className="truncate">{booking.vehicleId?.name || `${booking.vehicleId?.make} ${booking.vehicleId?.model}` || 'Unknown Vehicle'}</span>
+                                <div className="text-sm text-gray-500">Vehicle</div>
+                                <div className="font-medium text-gray-900 flex items-center gap-2 truncate">
+                                  <Car size={16} className="flex-shrink-0" />
+                                  <span className="truncate">
+                                    {booking.vehicleId?.make} {booking.vehicleId?.model}
+                                    {booking.vehicleId?.registrationNumber && ` (${booking.vehicleId.registrationNumber})`}
+                                  </span>
                                 </div>
                               </div>
                               
                               <div>
-                                <div className="text-xs sm:text-sm text-gray-500">Booking Period</div>
-                                <div className="font-medium text-gray-900 text-sm sm:text-base flex items-center gap-1 sm:gap-2">
-                                  <Calendar size={14} className="sm:w-4 sm:h-4 flex-shrink-0" />
+                                <div className="text-sm text-gray-500">Booking Period</div>
+                                <div className="font-medium text-gray-900 flex items-center gap-2">
+                                  <Calendar size={16} className="flex-shrink-0" />
                                   <span>{formatDate(booking.startDate)} → {formatDate(booking.endDate)}</span>
                                 </div>
                               </div>
                               
                               <div>
-                                <div className="text-xs sm:text-sm text-gray-500">Duration</div>
-                                <div className="font-medium text-gray-900 text-sm sm:text-base flex items-center gap-1 sm:gap-2">
-                                  <Clock size={14} className="sm:w-4 sm:h-4 flex-shrink-0" />
+                                <div className="text-sm text-gray-500">Duration</div>
+                                <div className="font-medium text-gray-900 flex items-center gap-2">
+                                  <Clock size={16} className="flex-shrink-0" />
                                   <span>{booking.durationAmount ? `${booking.durationAmount} ${booking.durationUnit}` : 'Not specified'}</span>
                                 </div>
                               </div>
 
                               <div>
-                                <div className="text-xs sm:text-sm text-gray-500">Created</div>
-                                <div className="font-medium text-gray-900 text-sm sm:text-base flex items-center gap-1 sm:gap-2">
-                                  <Calendar size={14} className="sm:w-4 sm:h-4 flex-shrink-0" />
+                                <div className="text-sm text-gray-500">Created</div>
+                                <div className="font-medium text-gray-900 flex items-center gap-2">
+                                  <Calendar size={16} className="flex-shrink-0" />
                                   <span>{formatDate(booking.createdAt)}</span>
                                 </div>
                               </div>
                             </div>
                             
                             {booking.adminNote && (
-                              <div className="mt-3 p-2 sm:p-3 bg-gray-50 rounded-lg">
-                                <div className="text-xs sm:text-sm text-gray-500">Admin Note</div>
-                                <div className="text-xs sm:text-sm text-gray-700 line-clamp-2">{booking.adminNote}</div>
+                              <div className="mt-4 p-3 bg-gray-50 rounded-lg">
+                                <div className="text-sm text-gray-500">Admin Note</div>
+                                <div className="text-sm text-gray-700 line-clamp-2">{booking.adminNote}</div>
                               </div>
                             )}
                           </div>
@@ -619,26 +961,23 @@ function AdminBookingsContent() {
                       
                       {/* Actions and Totals */}
                       <div className="lg:text-right lg:min-w-48">
-                        <div className="mb-3 sm:mb-4">
-                          <div className="text-lg sm:text-xl lg:text-2xl font-bold text-gray-900">
+                        <div className="mb-4">
+                          <div className="text-xl lg:text-2xl font-bold text-gray-900">
                             {formatCurrency(booking.totalPrice || 0)}
                           </div>
                           {booking.profit && (
-                            <div className="text-xs sm:text-sm text-green-600 font-medium">
+                            <div className="text-sm text-green-600 font-medium">
                               Profit: {formatCurrency(booking.profit)}
                             </div>
                           )}
                         </div>
                         
-                        <div className="flex items-center justify-between lg:justify-end gap-2">
+                        <div className="flex items-center justify-end gap-3">
                           <div className="relative">
                             <select 
                               value={booking.status} 
                               onChange={(e) => updateStatus(booking._id, e.target.value)} 
-                              className="px-2 sm:px-3 py-1 sm:py-1.5 border border-gray-300 rounded-lg text-xs sm:text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 w-full sm:w-auto appearance-none"
-                              style={{ 
-                                backgroundColor: STATUS_OPTIONS.find(s => s.value === booking.status)?.color.split(' ')[0] 
-                              }}
+                              className={`px-3 py-1.5 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 w-full sm:w-auto appearance-none ${statusColor} border`}
                             >
                               {STATUS_OPTIONS.map(option => (
                                 <option key={option.value} value={option.value}>
@@ -647,14 +986,6 @@ function AdminBookingsContent() {
                               ))}
                             </select>
                           </div>
-                          
-                          <button
-                            onClick={() => deleteBooking(booking._id)}
-                            className="p-1.5 sm:p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors flex-shrink-0"
-                            title="Delete booking"
-                          >
-                            <Trash2 size={16} className="sm:w-5 sm:h-5" />
-                          </button>
                         </div>
                       </div>
                     </div>
@@ -666,18 +997,18 @@ function AdminBookingsContent() {
         </div>
 
         {/* Footer Note */}
-        <div className="mt-6 sm:mt-8 text-center">
-          <div className="inline-flex items-center gap-2 px-3 sm:px-4 py-1.5 sm:py-2 bg-blue-50 rounded-full mb-3">
-            <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-green-500 animate-pulse"></div>
-            <span className="text-xs sm:text-sm text-gray-600">Real-time updates</span>
+        <div className="mt-8 text-center">
+          <div className="inline-flex items-center gap-2 px-4 py-2 bg-blue-50 rounded-full mb-3">
+            <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
+            <span className="text-sm text-gray-600">Real-time updates</span>
           </div>
-          <p className="text-gray-500 text-xs sm:text-sm">
+          <p className="text-gray-500 text-sm">
             © {new Date().getFullYear()} CarRental Admin Dashboard • 
-            <span className="mx-1 sm:mx-2">•</span>
+            <span className="mx-2">•</span>
             All prices in PKR • 
-            <span className="mx-1 sm:mx-2">•</span>
+            <span className="mx-2">•</span>
             Showing newest bookings first • 
-            <span className="mx-1 sm:mx-2">•</span>
+            <span className="mx-2">•</span>
             Last updated: {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
           </p>
         </div>
@@ -717,7 +1048,7 @@ function AdminBookingsContent() {
 
               {/* Modal Form */}
               <form onSubmit={submitManualBooking} className="p-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   {/* Vehicle Selection */}
                   <div className="md:col-span-2">
                     <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -733,7 +1064,7 @@ function AdminBookingsContent() {
                       <option value="">Choose a vehicle</option>
                       {vehicles.map((vehicle) => (
                         <option key={vehicle._id} value={vehicle._id}>
-                          {vehicle.name || `${vehicle.make} ${vehicle.model}`} - {vehicle.plateNumber}
+                          {vehicle.make} {vehicle.model} - {vehicle.registrationNumber || vehicle.plateNumber}
                         </option>
                       ))}
                     </select>
@@ -886,7 +1217,7 @@ function AdminBookingsContent() {
                     />
                   </div>
 
-                  {/* Status */}
+                  {/* Status - Admin can choose any status */}
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
                       Status *
