@@ -3,16 +3,21 @@ import { useEffect, useMemo, useState } from 'react'
 import useSWR from 'swr'
 import { motion } from 'framer-motion'
 import CarCard from '../../components/CarCard'
+import InquiryForm from '../../components/InquiryForm'
+import { useCity } from '../../components/CityProvider'
 
 const fetcher = (url: string) => fetch(url).then(r => r.json())
 
 export default function VehiclesPage() {
+  const { selectedCity, cities, setSelectedCity } = useCity()
   const [page, setPage] = useState(1)
   const [pageSize] = useState(9)
-  const [sort, setSort] = useState('') // '', price_asc, price_desc
+  const [sort, setSort] = useState('')
   const [fuelType, setFuelType] = useState('')
   const [transmission, setTransmission] = useState('')
   const [tags, setTags] = useState<string[]>([])
+  const [cityFilter, setCityFilter] = useState('')
+  const [locations, setLocations] = useState<any[]>([])
 
   const theme = {
     primary: "#2563eb",
@@ -23,6 +28,16 @@ export default function VehiclesPage() {
     textPrimary: "#1e293b",
     textSecondary: "#64748b",
   }
+
+  // Set city filter from selected city
+  useEffect(() => {
+    if (selectedCity) {
+      setCityFilter(selectedCity.city || selectedCity.name || '')
+    } else {
+      // All cities selected
+      setCityFilter('')
+    }
+  }, [selectedCity])
 
   // tag options
   const tagOptions = ['AC', 'Automatic', '5 Seats', '7 Seats', 'Low Mileage', 'Premium', 'SUV', 'Economy']
@@ -35,17 +50,18 @@ export default function VehiclesPage() {
     if (fuelType) params.set('fuelType', fuelType)
     if (transmission) params.set('transmission', transmission)
     if (tags.length) params.set('tags', tags.join(','))
+    if (cityFilter) params.set('cityName', cityFilter)
     return `/api/vehicles?${params.toString()}`
-  }, [page, pageSize, sort, fuelType, transmission, tags])
+  }, [page, pageSize, sort, fuelType, transmission, tags, cityFilter])
 
-  const { data, error, mutate, isLoading } = useSWR(query, fetcher, { revalidateOnFocus: false })
+  const { data, isLoading, error, mutate } = useSWR(query, fetcher)
 
   useEffect(() => {
-    // reset page when filters change
-    setPage(1)
-    // revalidate will be triggered because query changes due to page reset
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sort, fuelType, transmission, tags])
+    fetch('/api/locations')
+      .then(res => res.json())
+      .then(json => setLocations(json.data || []))
+      .catch(() => setLocations([]))
+  }, [])
 
   const vehicles = data?.data || []
   const total = data?.total || 0
@@ -67,6 +83,7 @@ export default function VehiclesPage() {
     setFuelType('')
     setTransmission('')
     setTags([])
+    setCityFilter('')
     setPage(1)
     mutate()
   }
@@ -193,6 +210,31 @@ export default function VehiclesPage() {
                         <option value="">All Transmissions</option>
                         <option value="Automatic">Automatic</option>
                         <option value="Manual">Manual</option>
+                      </select>
+                      <div className="absolute right-3 top-3 text-gray-400 pointer-events-none">
+                        ▼
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* City Filter */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      <span className="flex items-center gap-1">
+                        <span className="text-lg">📍</span>
+                        City / Branch
+                      </span>
+                    </label>
+                    <div className="relative">
+                      <select 
+                        value={cityFilter} 
+                        onChange={(e) => { setCityFilter(e.target.value); setSelectedCity(e.target.value) }}
+                        className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:outline-none transition-all bg-white appearance-none"
+                      >
+                        <option value="">All Cities</option>
+                        {locations.map((loc: any) => (
+                          <option key={loc._id} value={loc.city || loc.name}>{loc.city || loc.name}</option>
+                        ))}
                       </select>
                       <div className="absolute right-3 top-3 text-gray-400 pointer-events-none">
                         ▼

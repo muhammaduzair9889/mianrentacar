@@ -2,8 +2,7 @@ import { NextResponse } from 'next/server'
 import dbConnect from '../../../../lib/mongodb'
 import User from '../../../../models/User'
 import bcrypt from 'bcryptjs'
-import jwt from 'jsonwebtoken'
-const JWT_SECRET = process.env.JWT_SECRET || 'devsecret'
+import { signAdminToken, ADMIN_TOKEN_NAME } from '../../../../lib/auth'
 
 export async function POST(req: Request) {
   const { email, password } = await req.json()
@@ -13,9 +12,15 @@ export async function POST(req: Request) {
   const ok = await bcrypt.compare(password, user.passwordHash)
   if (!ok) return NextResponse.json({ success: false }, { status: 401 })
 
-  const token = jwt.sign({ sub: String(user._id), role: user.role }, JWT_SECRET, { expiresIn: '7d' })
+  const token = signAdminToken(user)
 
   const res = NextResponse.json({ success: true })
-  res.cookies.set('token', token, { httpOnly: true, path: '/', sameSite: 'lax' })
+  res.cookies.set(ADMIN_TOKEN_NAME, token, {
+    httpOnly: true,
+    path: '/',
+    sameSite: 'strict',
+    secure: process.env.NODE_ENV === 'production',
+    maxAge: 60 * 60 * 24 * 7
+  })
   return res
 }

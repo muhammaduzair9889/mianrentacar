@@ -12,12 +12,16 @@ export async function GET(req: Request) {
   const fuelType = url.searchParams.get('fuelType')
   const transmission = url.searchParams.get('transmission')
   const tags = url.searchParams.get('tags')
+  const cityId = url.searchParams.get('cityId')
+  const cityName = url.searchParams.get('cityName')
   if (fuelType) filter.fuelType = fuelType
   if (transmission) filter.transmission = transmission
   if (tags) {
     const arr = tags.split(',').map(t => t.trim()).filter(Boolean)
     if (arr.length) filter.tags = { $in: arr }
   }
+  if (cityId) filter.cityId = cityId
+  if (cityName) filter.cityName = { $regex: new RegExp(cityName, 'i') }
 
   await dbConnect()
   let q = Vehicle.find(filter)

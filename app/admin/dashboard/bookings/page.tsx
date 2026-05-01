@@ -30,9 +30,11 @@ import jsPDF from 'jspdf'
 
 const DURATION_UNITS = ['hours', 'days', 'weeks']
 const STATUS_OPTIONS = [
-  { value: 'pending', label: 'Pending', color: 'bg-yellow-100 text-yellow-800 border-yellow-200', icon: AlertCircle },
+  { value: 'new', label: 'New', color: 'bg-blue-100 text-blue-800 border-blue-200', icon: AlertCircle },
+  { value: 'contacted', label: 'Contacted', color: 'bg-amber-100 text-amber-800 border-amber-200', icon: Clock },
   { value: 'confirmed', label: 'Confirmed', color: 'bg-green-100 text-green-800 border-green-200', icon: CheckCircle },
   { value: 'cancelled', label: 'Cancelled', color: 'bg-red-100 text-red-800 border-red-200', icon: XCircle },
+  { value: 'pending', label: 'Pending (Legacy)', color: 'bg-gray-100 text-gray-800 border-gray-200', icon: AlertCircle },
 ]
 
 // Declare jsPDF autoTable
@@ -61,7 +63,7 @@ function AdminBookingsContent() {
     profit: '', 
     totalPrice: '', 
     adminNote: '',
-    status: 'pending'
+    status: 'new'
   })
   const [loading, setLoading] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
@@ -72,10 +74,16 @@ function AdminBookingsContent() {
     startDate: '',
     endDate: ''
   })
+  const [role, setRole] = useState('')
+  const canEdit = role === 'admin'
 
   useEffect(() => { 
     load() 
     loadVehicles()
+    fetch('/api/admin/me')
+      .then(res => res.json())
+      .then(json => setRole(json?.data?.role || ''))
+      .catch(() => setRole(''))
   }, [])
 
   async function load() {
@@ -123,6 +131,10 @@ function AdminBookingsContent() {
   }
 
   async function updateStatus(id: string, status: string) {
+    if (!canEdit) {
+      alert('Only admins can update booking status.')
+      return
+    }
     try {
       const res = await fetch(`/api/bookings/${id}`, { 
         method: 'PUT', 
@@ -158,12 +170,16 @@ function AdminBookingsContent() {
       profit: '', 
       totalPrice: '', 
       adminNote: '',
-      status: 'pending'
+      status: 'new'
     })
   }
 
   async function submitManualBooking(e: any) {
     e.preventDefault()
+    if (!canEdit) {
+      alert('Only admins can add bookings.')
+      return
+    }
     setLoading(true)
     try {
       const payload: any = { ...form }
@@ -225,9 +241,11 @@ function AdminBookingsContent() {
   // Calculate statistics
   const stats = {
     total: bookings.length,
-    pending: bookings.filter(b => b.status === 'pending').length,
+    new: bookings.filter(b => b.status === 'new').length,
+    contacted: bookings.filter(b => b.status === 'contacted').length,
     confirmed: bookings.filter(b => b.status === 'confirmed').length,
     cancelled: bookings.filter(b => b.status === 'cancelled').length,
+    pendingLegacy: bookings.filter(b => b.status === 'pending').length,
     totalRevenue: bookings.reduce((sum, b) => sum + (b.totalPrice || 0), 0),
     totalProfit: bookings.reduce((sum, b) => sum + (b.profit || 0), 0),
   }
@@ -251,6 +269,10 @@ function AdminBookingsContent() {
 
   // Handle Add Booking button click
   const handleAddBookingClick = () => {
+    if (!canEdit) {
+      alert('Only admins can add bookings.')
+      return
+    }
     setShowAddBookingModal(true)
   }
 
@@ -654,7 +676,7 @@ function AdminBookingsContent() {
                   {stats.confirmed}
                 </div>
                 <div className="text-xs text-gray-500 mt-2">
-                  {stats.pending} pending • {stats.cancelled} cancelled
+                  {stats.pendingLegacy} pending • {stats.cancelled} cancelled
                 </div>
               </div>
               <div className="p-3 bg-gradient-to-br from-purple-500 to-purple-600 rounded-xl">

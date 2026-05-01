@@ -37,6 +37,8 @@ interface VehicleFormData {
   engineCapacity: string
   mileage: string
   color: string
+  cityId?: string
+  cityName?: string
 }
 
 export default function CarForm({ car = {}, onSaved, onUpdated, onCancel }: any) {
@@ -61,6 +63,7 @@ export default function CarForm({ car = {}, onSaved, onUpdated, onCancel }: any)
   const features = watch('features') || []
   const [saving, setSaving] = useState(false)
   const [urlInput, setUrlInput] = useState('') // Separate state for URL input
+  const [locations, setLocations] = useState<any[]>([])
 
   // Colors matching our theme
   const theme = {
@@ -93,6 +96,18 @@ export default function CarForm({ car = {}, onSaved, onUpdated, onCancel }: any)
       setValue('features', car.features || [])
     }
   }, [car.features, setValue, watch])
+
+  useEffect(() => {
+    fetch('/api/locations')
+      .then(res => res.json())
+      .then(json => {
+        if (json.success || json.data) setLocations(json.data || [])
+      })
+      .catch(err => {
+        console.error('Error fetching locations:', err)
+        setLocations([])
+      })
+  }, [])
 
   const addFeature = () => {
     const v = (featureInput || '').trim()
@@ -296,6 +311,8 @@ export default function CarForm({ car = {}, onSaved, onUpdated, onCancel }: any)
       // Backward compatibility fields
       imageUrl: primaryImage?.url || '',
       imagePublicId: primaryImage?.publicId || '',
+      cityId: data.cityId || undefined,
+      cityName: data.cityName || (locations.find((l: any) => l._id === data.cityId)?.city),
       // Ensure required fields
       isAvailable: data.isAvailable !== undefined ? Boolean(data.isAvailable) : true,
       rentPerDay: Number(data.rentPerDay) || Number(data.pricePerDay) || 0,
@@ -968,6 +985,34 @@ export default function CarForm({ car = {}, onSaved, onUpdated, onCancel }: any)
                         backgroundColor: theme.background,
                         borderColor: theme.border
                       }}
+                    />
+                  </div>
+                </div>
+                <div className="grid md:grid-cols-2 gap-4 mt-4">
+                  <div>
+                    <label className="block text-sm font-medium mb-2" style={{ color: theme.textPrimary }}>
+                      Branch / City
+                    </label>
+                    <select
+                      {...register('cityId')}
+                      className="w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all"
+                      style={{ backgroundColor: theme.background, borderColor: theme.border }}
+                    >
+                      <option value="">Select city</option>
+                      {locations.map((loc: any) => (
+                        <option key={loc._id} value={loc._id}>{loc.city || loc.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium mb-2" style={{ color: theme.textPrimary }}>
+                      Display City Name (optional)
+                    </label>
+                    <input
+                      {...register('cityName')}
+                      placeholder="e.g., Lahore Downtown"
+                      className="w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all"
+                      style={{ backgroundColor: theme.background, borderColor: theme.border }}
                     />
                   </div>
                 </div>

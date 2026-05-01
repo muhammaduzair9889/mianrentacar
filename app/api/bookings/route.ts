@@ -2,22 +2,44 @@ import { NextResponse } from 'next/server'
 import dbConnect from '../../../lib/mongodb'
 import Booking from '../../../models/Booking'
 import Vehicle from '../../../models/Vehicle'
+import Location from '../../../models/Location'
 import mongoose from 'mongoose'
 
 export async function GET(req: Request) {
   const url = new URL(req.url)
   const vehicleId = url.searchParams.get('vehicleId')
+  const status = url.searchParams.get('status')
   await dbConnect()
-  const q = vehicleId && mongoose.Types.ObjectId.isValid(vehicleId)
-    ? Booking.find({ vehicleId }).sort({ createdAt: -1 })
-    : Booking.find().sort({ createdAt: -1 })
+  const filter: any = {}
+  if (vehicleId && mongoose.Types.ObjectId.isValid(vehicleId)) filter.vehicleId = vehicleId
+  if (status && status !== 'all') filter.status = status
+  const q = Booking.find(filter).sort({ createdAt: -1 })
   const bookings = await q.exec()
   return NextResponse.json({ success: true, data: bookings })
 }
 
 export async function POST(req: Request) {
   const body = await req.json()
-  const { vehicleId, name, email, phone, startDate, endDate } = body || {}
+  const { 
+    vehicleId, 
+    customerName, 
+    customerEmail, 
+    customerPhone, 
+    pickupDate, 
+    dropoffDate,
+    numberOfDays,
+    bookingType,
+    additionalServices,
+    totalPrice,
+    notes
+  } = body || {}
+
+  // Support both old (name, email, phone, startDate, endDate) and new formats
+  const name = customerName || body.name
+  const email = customerEmail || body.email
+  const phone = customerPhone || body.phone
+  const startDate = pickupDate || body.startDate
+  const endDate = dropoffDate || body.endDate
 
   if (!vehicleId || !name || !email || !phone || !startDate || !endDate) {
     return NextResponse.json({ success: false, message: 'Missing required fields' }, { status: 400 })
@@ -41,39 +63,54 @@ export async function POST(req: Request) {
     return NextResponse.json({ success: false, message: 'Invalid dates' }, { status: 400 })
   }
 
-  // Compute total price. If durationAmount/durationUnit provided, use that, otherwise compute from dates (days)
-  let totalPrice = 0
-  const { durationAmount, durationUnit, profit } = body || {}
-  if (durationAmount && durationUnit) {
-    // hours -> prorate from pricePerDay, days/weeks -> multiply
-    if (durationUnit === 'hours') {
-      const hourly = (vehicle.pricePerDay || 0) / 24
-      totalPrice = Math.round(hourly * Number(durationAmount))
-    } else if (durationUnit === 'weeks') {
-      totalPrice = (vehicle.pricePerDay || 0) * Number(durationAmount) * 7
+  // Compute total price
+  let computedPrice = totalPrice || 0
+  if (!computedPrice) {
+    const { durationAmount, durationUnit, profit } = body || {}
+    if (durationAmount && durationUnit) {
+      if (durationUnit === 'hours') {
+        const hourly = (vehicle.pricePerDay || 0) / 24
+        computedPrice = Math.round(hourly * Number(durationAmount))
+      } else if (durationUnit === 'weeks') {
+        computedPrice = (vehicle.pricePerDay || 0) * Number(durationAmount) * 7
+      } else {
+        computedPrice = (vehicle.pricePerDay || 0) * Number(durationAmount)
+      }
     } else {
-      totalPrice = (vehicle.pricePerDay || 0) * Number(durationAmount)
+      const msPerDay = 1000 * 60 * 60 * 24
+      const days = Math.max(1, Math.ceil((end.getTime() - start.getTime()) / msPerDay))
+      computedPrice = (vehicle.pricePerDay || 0) * days
     }
-  } else {
-    // Days difference (at least 1 day)
-    const msPerDay = 1000 * 60 * 60 * 24
-    const days = Math.max(1, Math.ceil((end.getTime() - start.getTime()) / msPerDay) + 1 - 1)
-    totalPrice = (vehicle.pricePerDay || 0) * days
+  }
+
+  // Apply advance booking discount (7+ days)
+  if (bookingType === 'advance' && numberOfDays >= 7) {
+    computedPrice = Math.round(computedPrice * 0.9) // 10% discount
+  }
+
+  // resolve city
+  let cityName = ''
+  if (vehicle.cityId) {
+    const loc = await Location.findById(vehicle.cityId).select('city name')
+    cityName = loc?.city || loc?.name || ''
   }
 
   const bookingData: any = {
     vehicleId,
-    name,
-    email,
-    phone,
-    startDate: start,
-    endDate: end,
-    totalPrice,
+    cityId: vehicle.cityId,
+    cityName,
+    customerName: name,
+    customerEmail: email,
+    customerPhone: phone,
+    pickupDate: start,
+    dropoffDate: end,
+    numberOfDays: numberOfDays || 1,
+    bookingType: bookingType || 'quick',
+    totalPrice: computedPrice,
+    additionalServices: additionalServices || [],
+    notes: notes || '',
     status: 'pending'
   }
-  if (durationAmount) bookingData.durationAmount = Number(durationAmount)
-  if (durationUnit) bookingData.durationUnit = durationUnit
-  if (typeof profit !== 'undefined') bookingData.profit = Number(profit)
 
   const booking = await Booking.create(bookingData)
 

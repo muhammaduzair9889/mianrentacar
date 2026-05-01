@@ -3,14 +3,22 @@ import { Metadata } from 'next'
 import ImageGallery from '../../../components/ImageGallery' // Add this import
 import BookingForm from '../../../components/BookingForm'
 import AddReviewForm from '../../../components/AddReviewForm'
+import InquiryForm from '../../../components/InquiryForm'
 import dbConnect from '../../../lib/mongodb'
 import Vehicle from '../../../models/Vehicle'
 
 async function getCar(id: string) {
   try {
     await dbConnect()
-    const v = await Vehicle.findById(id)
+    const v = await Vehicle.findById(id).populate('cityId', 'city name phone whatsapp googleMapsUrl address')
     if (!v) return null
+
+    // Increment view counter for analytics
+    try {
+      await Vehicle.findByIdAndUpdate(id, { $inc: { viewCount: 1 } })
+    } catch (err) {
+      console.warn('Failed to increment view count', err)
+    }
     
     // Convert to plain object
     const car = v.toObject ? v.toObject() : v
@@ -46,9 +54,29 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
     }
   }
 
+  const siteUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'
+  const url = `${siteUrl}/vehicles/${params.id}`
+  const image = car.imageUrl || car.images?.find((img: any) => img?.isPrimary)?.url || car.images?.[0]?.url || '/og-image.png'
+  const title = `${car.make} ${car.model} ${car.year} | CarRental`
+  const description = `Rent ${car.make} ${car.model} ${car.year} for PKR ${car.rentPerDay || car.pricePerDay || 0}/day. ${car.shortDescription || 'Premium car rental service with best prices.'}`
+
   return {
-    title: `${car.make} ${car.model} ${car.year} | CarRental`,
-    description: `Rent ${car.make} ${car.model} ${car.year} for PKR ${car.rentPerDay || car.pricePerDay || 0}/day. ${car.shortDescription || 'Premium car rental service with best prices.'}`,
+    title,
+    description,
+    alternates: { canonical: url },
+    openGraph: {
+      title,
+      description,
+      url,
+      type: 'website',
+      images: [{ url: image }]
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description,
+      images: [image]
+    }
   }
 }
 
@@ -137,6 +165,28 @@ export default async function VehicleDetails({ params }: { params: { id: string 
 
   return (
     <div className="min-h-screen bg-white">
+      <script
+        type="application/ld+json"
+        suppressHydrationWarning
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            '@context': 'https://schema.org',
+            '@type': 'Vehicle',
+            name: `${car.make} ${car.model}`,
+            brand: car.make,
+            model: car.model,
+            vehicleModelDate: car.year,
+            image: images.map((i: any) => i.url),
+            offers: {
+              '@type': 'Offer',
+              priceCurrency: 'PKR',
+              price: car.pricePerDay || car.rentPerDay,
+              availability: car.isAvailable ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock'
+            },
+            url: `${process.env.NEXT_PUBLIC_BASE_URL || ''}/vehicles/${params.id}`
+          })
+        }}
+      />
       {/* Hero Section */}
       <div className="relative bg-gradient-to-br from-blue-50 via-white to-white pt-8 pb-6">
         <div className="absolute inset-0 bg-white/50" />
@@ -404,20 +454,20 @@ export default async function VehicleDetails({ params }: { params: { id: string 
                 
                 <div className="space-y-3">
                   <a
-                    href={`tel:${car.phoneNumber || '+923000000000'}`}
+                    href={`tel:${car.cityId?.phone || car.phoneNumber || '+923000000000'}`}
                     className="group flex items-center gap-3 p-3 bg-gradient-to-r from-blue-50 to-cyan-50 text-blue-600 rounded-lg hover:shadow-md transition-all border border-blue-100"
                   >
                     <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-100 to-blue-200 flex items-center justify-center group-hover:scale-110 transition-transform">
                       <span className="text-base">📞</span>
                     </div>
                     <div>
-                      <div className="font-semibold text-sm">Call Now</div>
-                      <div className="text-xs text-gray-600">{car.phoneNumber || '+92 300 0000000'}</div>
+                      <div className="font-semibold text-sm">Call {car.cityId?.city || 'Branch'}</div>
+                      <div className="text-xs text-gray-600">{car.cityId?.phone || car.phoneNumber || '+92 300 0000000'}</div>
                     </div>
                   </a>
 
                   <a
-                    href={`https://wa.me/${car.whatsappNumber || '923000000000'}?text=${encodeURIComponent(`I'm interested in ${car.make} ${car.model} ${car.year}`)}`}
+                    href={`https://wa.me/${car.cityId?.whatsapp || car.whatsappNumber || '923000000000'}?text=${encodeURIComponent(`I'm interested in ${car.make} ${car.model} ${car.year}`)}`}
                     target="_blank"
                     rel="noreferrer"
                     className="group flex items-center gap-3 p-3 bg-gradient-to-r from-green-50 to-emerald-50 text-green-600 rounded-lg hover:shadow-md transition-all border border-green-100"
@@ -426,12 +476,32 @@ export default async function VehicleDetails({ params }: { params: { id: string 
                       <span className="text-base">💬</span>
                     </div>
                     <div>
-                      <div className="font-semibold text-sm">WhatsApp</div>
+                      <div className="font-semibold text-sm">WhatsApp {car.cityId?.city || ''}</div>
                       <div className="text-xs text-gray-600">Instant message support</div>
                     </div>
                   </a>
+
+                  {car.cityId?.googleMapsUrl && (
+                    <a
+                      href={car.cityId.googleMapsUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="group flex items-center gap-3 p-3 bg-gradient-to-r from-gray-50 to-white text-gray-700 rounded-lg hover:shadow-md transition-all border border-gray-100"
+                    >
+                      <div className="w-9 h-9 rounded-full bg-gradient-to-br from-gray-100 to-gray-200 flex items-center justify-center group-hover:scale-110 transition-transform">
+                        <span className="text-base">📍</span>
+                      </div>
+                      <div>
+                        <div className="font-semibold text-sm">View Branch on Maps</div>
+                        <div className="text-xs text-gray-600">{car.cityId.city || 'Location'}</div>
+                      </div>
+                    </a>
+                  )}
                 </div>
               </div>
+
+              {/* Inquiry Form */}
+              <InquiryForm vehicleId={params.id} defaultCityId={car.cityId ? String(car.cityId) : undefined} />
 
               {/* Booking Form Card */}
               {/* <div className="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">

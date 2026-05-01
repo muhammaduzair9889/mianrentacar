@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useMemo } from 'react'
 import ProtectedAdmin from '../../../../components/ProtectedAdmin'
 import { 
   Download, 
@@ -21,6 +21,18 @@ import {
   ArrowUpRight,
   ArrowDownRight
 } from 'lucide-react'
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip as ReTooltip,
+  ResponsiveContainer,
+  CartesianGrid,
+  PieChart as RePieChart,
+  Pie,
+  Cell
+} from 'recharts'
 import { motion } from 'framer-motion'
 
 function formatDate(d: Date) {
@@ -64,6 +76,8 @@ export default function AdminStatsPage() {
   const [to, setTo] = useState<string>(formatDate(new Date()))
   const [bookings, setBookings] = useState<any[]>([])
   const [allBookings, setAllBookings] = useState<any[]>([])
+  const [inquiries, setInquiries] = useState<any[]>([])
+  const [vehicles, setVehicles] = useState<any[]>([])
   const [loading, setLoading] = useState(false)
 
   useEffect(() => { 
@@ -76,6 +90,14 @@ export default function AdminStatsPage() {
       const resAll = await fetch(`/api/admin/bookings`)
       const jsonAll = await resAll.json()
       setAllBookings(jsonAll.data || [])
+
+      const resInquiries = await fetch('/api/admin/inquiries')
+      const jsonInquiries = await resInquiries.json()
+      if (jsonInquiries.success) setInquiries(jsonInquiries.data || [])
+
+      const resVehicles = await fetch('/api/cars?pageSize=500')
+      const jsonVehicles = await resVehicles.json()
+      if (jsonVehicles.success) setVehicles(jsonVehicles.data || [])
     } catch (err) {
       console.error('Error loading data:', err)
     } finally {
@@ -160,6 +182,33 @@ export default function AdminStatsPage() {
   const topVehicles = Object.values(vehicleStats)
     .sort((a: any, b: any) => b.profit - a.profit)
     .slice(0, 3)
+
+  const bookingsByCity = useMemo(() => {
+    const map: Record<string, { city: string, count: number }> = {}
+    allBookings.forEach(b => {
+      const city = b.cityId?.city || b.vehicleId?.cityName || b.vehicleId?.location || 'Unknown'
+      if (!map[city]) map[city] = { city, count: 0 }
+      map[city].count += 1
+    })
+    return Object.values(map).sort((a, b) => b.count - a.count)
+  }, [allBookings])
+
+  const monthlyBookings = useMemo(() => {
+    const map: Record<string, { month: string, count: number }> = {}
+    allBookings.forEach(b => {
+      const key = new Date(b.startDate).toISOString().slice(0, 7)
+      if (!map[key]) map[key] = { month: key, count: 0 }
+      map[key].count += 1
+    })
+    return Object.values(map).sort((a, b) => a.month.localeCompare(b.month))
+  }, [allBookings])
+
+  const mostViewedCars = useMemo(() => {
+    return [...vehicles]
+      .filter(v => typeof v.viewCount === 'number')
+      .sort((a, b) => (b.viewCount || 0) - (a.viewCount || 0))
+      .slice(0, 5)
+  }, [vehicles])
 
   // Calculate trends
   const yesterday = new Date()
@@ -595,6 +644,34 @@ export default function AdminStatsPage() {
                   </div>
                 </div>
               </div>
+
+              {/* Inquiries Card */}
+              <div className="bg-gradient-to-br from-sky-50 to-white rounded-2xl border border-sky-100 p-6 hover:shadow-lg transition-shadow duration-200">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-medium text-gray-600">Total Inquiries</p>
+                    <div className="text-3xl font-bold text-gray-900 mt-2">{inquiries.length}</div>
+                    <div className="text-sm text-gray-500 mt-3">Leads captured across cities</div>
+                  </div>
+                  <div className="p-3 bg-sky-100 rounded-xl">
+                    <CheckCircle className="h-6 w-6 text-sky-600" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Fleet Size Card */}
+              <div className="bg-gradient-to-br from-slate-50 to-white rounded-2xl border border-slate-200 p-6 hover:shadow-lg transition-shadow duration-200">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-medium text-gray-600">Total Vehicles</p>
+                    <div className="text-3xl font-bold text-gray-900 mt-2">{vehicles.length}</div>
+                    <div className="text-sm text-gray-500 mt-3">Across all branches</div>
+                  </div>
+                  <div className="p-3 bg-slate-100 rounded-xl">
+                    <Car className="h-6 w-6 text-slate-700" />
+                  </div>
+                </div>
+              </div>
             </div>
           </motion.div>
 
@@ -694,6 +771,81 @@ export default function AdminStatsPage() {
               </div>
             </div>
           </motion.div>
+
+          {/* City & Trend Analytics */}
+          <motion.div
+            initial={{ y: 20, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            transition={{ delay: 0.35 }}
+            className="mb-8"
+          >
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+              <div className="bg-white/80 backdrop-blur-sm rounded-2xl border border-gray-200 p-6">
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="font-semibold text-gray-900">Bookings per City</h3>
+                  <span className="text-xs text-gray-500">Top locations</span>
+                </div>
+                <div className="h-72">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={bookingsByCity} margin={{ top: 10, right: 10, left: 0, bottom: 10 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                      <XAxis dataKey="city" tick={{ fontSize: 12 }} interval={0} angle={-10} textAnchor="end" height={60} />
+                      <YAxis allowDecimals={false} />
+                      <ReTooltip cursor={{ fill: '#f8fafc' }} />
+                      <Bar dataKey="count" fill="#2563eb" radius={[6, 6, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+
+              <div className="bg-white/80 backdrop-blur-sm rounded-2xl border border-gray-200 p-6">
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="font-semibold text-gray-900">Monthly Bookings</h3>
+                  <span className="text-xs text-gray-500">12-month trend</span>
+                </div>
+                <div className="h-72">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={monthlyBookings} margin={{ top: 10, right: 10, left: 0, bottom: 10 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                      <XAxis dataKey="month" tick={{ fontSize: 12 }} />
+                      <YAxis allowDecimals={false} />
+                      <ReTooltip cursor={{ fill: '#f8fafc' }} />
+                      <Bar dataKey="count" fill="#22c55e" radius={[6, 6, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            </div>
+          </motion.div>
+
+          {/* Most Viewed Vehicles */}
+          {mostViewedCars.length > 0 && (
+            <motion.div
+              initial={{ y: 20, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              transition={{ delay: 0.38 }}
+              className="mb-8"
+            >
+              <div className="bg-white/80 backdrop-blur-sm rounded-2xl border border-gray-200 p-6">
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="font-semibold text-gray-900">Most Viewed Vehicles</h3>
+                  <span className="text-xs text-gray-500">Based on detail page views</span>
+                </div>
+                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {mostViewedCars.map((car, idx) => (
+                    <div key={car._id} className="border rounded-xl p-4 bg-white shadow-sm">
+                      <div className="flex items-center justify-between mb-2">
+                        <div className="font-semibold text-gray-900 text-sm">{car.make} {car.model}</div>
+                        <span className="text-xs text-gray-500">#{idx + 1}</span>
+                      </div>
+                      <div className="text-2xl font-bold text-blue-600">{car.viewCount || 0}</div>
+                      <div className="text-xs text-gray-500">views</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </motion.div>
+          )}
 
           {/* Top Vehicles Section */}
           {topVehicles.length > 0 && (

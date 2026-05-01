@@ -1,5 +1,5 @@
 "use client"
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import Link from 'next/link'
 import Hero from '../../components/Hero'
@@ -11,6 +11,8 @@ import Stats from '../../components/Stats'
 import FloatingContactButtons from '../../components/FloatingContactButtons'
 
 export default function HomePage() {
+  const [locations, setLocations] = useState<any[]>([])
+
   const theme = {
     primary: "#2563eb",
     secondary: "#3b82f6",
@@ -20,6 +22,13 @@ export default function HomePage() {
     textPrimary: "#1e293b",
     textSecondary: "#64748b",
   };
+
+  useEffect(() => {
+    fetch('/api/locations')
+      .then(res => res.json())
+      .then(json => setLocations(json.data || []))
+      .catch(() => setLocations([]))
+  }, [])
 
   return (
     <div className="min-h-screen bg-white overflow-hidden">
@@ -86,10 +95,46 @@ export default function HomePage() {
                 whileInView={{ y: 0, opacity: 1 }}
                 transition={{ duration: 0.5, delay: 0.2 }}
                 viewport={{ once: true }}
-                className="text-lg text-gray-600 max-w-2xl mx-auto"
+                className="text-lg text-gray-600 max-w-2xl mx-auto mb-6"
               >
                 Discover our premium collection of well-maintained vehicles for every need
               </motion.p>
+
+              {/* City Filter Buttons */}
+              {locations.length > 0 && (
+                <motion.div
+                  initial={{ y: 20, opacity: 0 }}
+                  whileInView={{ y: 0, opacity: 1 }}
+                  transition={{ duration: 0.5, delay: 0.3 }}
+                  viewport={{ once: true }}
+                  className="flex flex-wrap justify-center gap-3 mb-8"
+                >
+                  <Link
+                    href="/vehicles"
+                    className="px-6 py-3 rounded-xl font-medium transition-all hover:shadow-lg"
+                    style={{ 
+                      backgroundColor: theme.primary,
+                      color: 'white'
+                    }}
+                  >
+                    🚗 All Cities
+                  </Link>
+                  {locations.map((loc: any) => (
+                    <Link
+                      key={loc._id}
+                      href={`/city/${encodeURIComponent(loc.city)}`}
+                      className="px-6 py-3 rounded-xl font-medium transition-all hover:shadow-lg border-2"
+                      style={{ 
+                        backgroundColor: 'white',
+                        borderColor: theme.border,
+                        color: theme.primary
+                      }}
+                    >
+                      📍 {loc.city}
+                    </Link>
+                  ))}
+                </motion.div>
+              )}
             </div>
             <FeaturedCars />
           </div>

@@ -5,8 +5,7 @@ import { parse as parseCookie } from 'cookie'
 const JWT_SECRET = process.env.JWT_SECRET || 'devsecret'
 const TOKEN_NAME = 'admin_token'
 
-export async function verifyAdminFromRequest(req: Request): Promise<any> {
-  // parse cookies
+export async function verifyAdminFromRequest(req: Request, allowedRoles: string[] = ['admin', 'staff']): Promise<any> {
   const cookieHeader = req.headers.get('cookie') || ''
   const cookies = parseCookie(cookieHeader || '')
   const token = cookies[TOKEN_NAME]
@@ -18,8 +17,11 @@ export async function verifyAdminFromRequest(req: Request): Promise<any> {
   } catch (err) {
     throw new Error('Invalid token')
   }
-  const user = await User.findById(payload.sub).lean()
+  const user = await User.findById(payload.sub).lean() as any
   if (!user) throw new Error('Admin not found')
+  if (allowedRoles.length && !allowedRoles.includes(user.role)) {
+    throw new Error('Forbidden')
+  }
   return user
 }
 

@@ -1,0 +1,10 @@
+node_modules
+.next
+.env.local
+.env
+Dockerfile
+docker-compose.yml
+nginx/certs
+npm-debug.log
+yarn.lock
+package-lock.json

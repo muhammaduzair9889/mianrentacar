@@ -3,9 +3,15 @@ import dbConnect from '../../../../lib/mongodb'
 import Vehicle from '../../../../models/Vehicle'
 import { verifyAdminFromRequest } from '../../../../lib/auth'
 
+type VehicleImage = {
+  url: string
+  publicId: string
+  isPrimary: boolean
+}
+
 export async function POST(req: Request) {
   try {
-    await verifyAdminFromRequest(req)
+    await verifyAdminFromRequest(req, ['admin'])
   } catch (err) {
     return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 })
   }
@@ -23,7 +29,7 @@ export async function POST(req: Request) {
     })
     
     // CRITICAL FIX: Process images array - Use body.images as-is
-    let images = []
+    let images: VehicleImage[] = []
     
     if (Array.isArray(body.images)) {
       // Clean up the images array - remove any invalid entries
@@ -48,7 +54,7 @@ export async function POST(req: Request) {
     
     // CRITICAL: Ensure at least one image is primary
     if (images.length > 0) {
-      const hasPrimary = images.some(img => img.isPrimary)
+      const hasPrimary = images.some((img: VehicleImage) => img.isPrimary)
       if (!hasPrimary) {
         images[0].isPrimary = true
       }
@@ -64,7 +70,7 @@ export async function POST(req: Request) {
       total: images.length,
       primaryExists: !!primaryImage,
       primaryUrl: imageUrl,
-      allImages: images.map((img: any, i: number) => `${i + 1}: ${img.url}${img.isPrimary ? ' (primary)' : ''}`)
+      allImages: images.map((img: VehicleImage, i: number) => `${i + 1}: ${img.url}${img.isPrimary ? ' (primary)' : ''}`)
     })
     
     // CRITICAL: Prepare vehicle data with safe cleanup
@@ -107,6 +113,8 @@ export async function POST(req: Request) {
       // Contact
       phoneNumber: (body.phoneNumber || '').trim(),
       whatsappNumber: (body.whatsappNumber || '').trim(),
+      cityId: body.cityId || undefined,
+      cityName: (body.cityName || '').trim(),
       
       // Additional details
       engineCapacity: (body.engineCapacity || '').trim(),
@@ -138,7 +146,7 @@ export async function POST(req: Request) {
       imagesCount: finalVehicleData.images?.length || 0,
       imageUrl: finalVehicleData.imageUrl,
       hasImagesField: !!finalVehicleData.images,
-      allImages: finalVehicleData.images?.map((img: any) => img.url) || []
+      allImages: finalVehicleData.images?.map((img: VehicleImage) => img.url) || []
     })
     
     const car = await Vehicle.create(finalVehicleData)
@@ -146,7 +154,7 @@ export async function POST(req: Request) {
     console.log('✅ Vehicle created successfully:', {
       id: car._id,
       imagesCount: car.images?.length || 0,
-      savedImages: car.images ? car.images.map((img: any) => img.url) : []
+      savedImages: car.images ? car.images.map((img: VehicleImage) => img.url) : []
     })
     
     return NextResponse.json({ 

@@ -14,6 +14,8 @@ export async function GET(req: Request) {
     const featured = url.searchParams.get('featured') // true/false
     const available = url.searchParams.get('available') // true/false
     const search = url.searchParams.get('search') || ''
+    const cityId = url.searchParams.get('cityId') || ''
+    const cityName = url.searchParams.get('cityName') || ''
 
     await dbConnect()
 
@@ -23,6 +25,8 @@ export async function GET(req: Request) {
     if (transmission) filter.transmission = transmission
     if (featured === 'true') filter.isFeatured = true
     if (available === 'true') filter.isAvailable = true
+    if (cityId) filter.cityId = cityId
+    if (cityName) filter.cityName = { $regex: cityName, $options: 'i' }
     if (search) {
       filter.$or = [
         { name: { $regex: search, $options: 'i' } },

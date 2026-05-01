@@ -2,27 +2,26 @@ import mongoose, { Schema } from 'mongoose'
 
 // Define the Vehicle Image Schema
 const VehicleImageSchema = new Schema({
-  url: { 
-    type: String, 
+  url: {
+    type: String,
     required: [true, 'Image URL is required'],
+    trim: true,
     validate: {
-      validator: function(v: string) {
-        return v && v.length > 0 && (v.startsWith('http://') || v.startsWith('https://') || v.startsWith('/'))
-      },
-      message: 'Please provide a valid image URL'
+      validator: (v: string) => typeof v === 'string' && v.trim().length > 0,
+      message: 'Invalid image URL'
     }
   },
-  publicId: { 
-    type: String, 
-    default: '' 
+  publicId: {
+    type: String,
+    default: ''
   },
-  isPrimary: { 
-    type: Boolean, 
-    default: false 
+  isPrimary: {
+    type: Boolean,
+    default: false
   }
-}, { 
-  _id: false, 
-  timestamps: false 
+}, {
+  _id: false,
+  timestamps: false
 })
 
 // Define the Vehicle Schema
@@ -149,6 +148,21 @@ const VehicleSchema = new Schema({
     trim: true,
     default: ''
   },
+
+  // City / Branch
+  cityId: {
+    type: Schema.Types.ObjectId,
+    ref: 'Location'
+  },
+  cityName: {
+    type: String,
+    trim: true,
+    default: ''
+  },
+  viewCount: {
+    type: Number,
+    default: 0
+  },
   
   // Additional Details
   engineCapacity: { 
@@ -246,6 +260,11 @@ VehicleSchema.pre('save', function(next) {
   if (vehicle.seats) vehicle.seats = Number(vehicle.seats)
   if (vehicle.pricePerDay) vehicle.pricePerDay = Number(vehicle.pricePerDay)
   if (vehicle.rentPerDay) vehicle.rentPerDay = Number(vehicle.rentPerDay)
+
+  // Normalize city name for easier search
+  if (vehicle.cityName && typeof vehicle.cityName === 'string') {
+    vehicle.cityName = vehicle.cityName.trim()
+  }
   
   next()
 })
@@ -266,6 +285,8 @@ VehicleSchema.index({ pricePerDay: 1 })
 VehicleSchema.index({ isAvailable: 1 })
 VehicleSchema.index({ fuelType: 1 })
 VehicleSchema.index({ transmission: 1 })
+VehicleSchema.index({ cityId: 1 })
+VehicleSchema.index({ cityName: 1 })
 
 // Export the model
 export default mongoose.models.Vehicle || mongoose.model('Vehicle', VehicleSchema)

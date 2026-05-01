@@ -74,7 +74,7 @@ function AdminReviewsContent() {
 
 export default function AdminReviewsPage() {
   return (
-    <ProtectedAdmin>
+    <ProtectedAdmin allowedRoles={['admin']}>
       <AdminReviewsContent />
     </ProtectedAdmin>
   )

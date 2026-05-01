@@ -20,6 +20,12 @@ export async function POST(req: Request) {
 
   const token = signAdminToken(user)
   const res = NextResponse.json({ success: true })
-  res.cookies.set(ADMIN_TOKEN_NAME, token, { httpOnly: true, path: '/', sameSite: 'lax' })
+  res.cookies.set(ADMIN_TOKEN_NAME, token, { 
+    httpOnly: true, 
+    path: '/', 
+    sameSite: 'strict',
+    secure: process.env.NODE_ENV === 'production',
+    maxAge: 60 * 60 * 24 * 7
+  })
   return res
 }

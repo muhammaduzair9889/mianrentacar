@@ -14,18 +14,21 @@ function AdminDashboardContent() {
     async function loadDashboardData() {
       setLoading(true)
       try {
-        const [carsRes, reviewsRes, bookingsRes] = await Promise.allSettled([
+        const [carsRes, reviewsRes, bookingsRes, inquiriesRes] = await Promise.allSettled([
           fetch('/api/cars'),
           fetch('/api/reviews?limit=5'),
-          fetch('/api/admin/bookings?limit=5')
+          fetch('/api/admin/bookings?limit=5'),
+          fetch('/api/admin/inquiries?limit=5')
         ])
 
         const cars = carsRes.status === 'fulfilled' ? await carsRes.value.json() : null
         const reviews = reviewsRes.status === 'fulfilled' ? await reviewsRes.value.json() : null
         const bookings = bookingsRes.status === 'fulfilled' ? await bookingsRes.value.json() : null
+        const inquiries = inquiriesRes.status === 'fulfilled' ? await inquiriesRes.value.json() : null
 
         const totalCars = cars?.total ?? (cars?.data?.length ?? 0)
         const totalBookings = bookings?.data?.length ?? 0
+        const totalInquiries = inquiries?.data?.length ?? 0
         const totalRating = reviews?.data?.reduce((s: number, r: any) => s + (r.rating || 0), 0) || 0
         const avgRating = reviews?.data?.length > 0 ? (totalRating / reviews.data.length).toFixed(1) : '0.0'
         
@@ -35,6 +38,7 @@ function AdminDashboardContent() {
         setStats({ 
           totalCars, 
           totalBookings, 
+          totalInquiries,
           avgRating, 
           availableCars,
           bookedCars,
@@ -97,6 +101,17 @@ function AdminDashboardContent() {
       stats: `${stats?.totalBookings || 0} Active`
     },
     {
+      title: 'Inquiries',
+      description: 'Review lead requests and follow-ups',
+      icon: (
+        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="1.5">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 4.5h16.5M3.75 9h16.5m-16.5 4.5h16.5M3.75 18h16.5" />
+        </svg>
+      ),
+      href: '/admin/dashboard/inquiries',
+      stats: `${stats?.totalInquiries || 0} Leads`
+    },
+    {
       title: 'Reviews',
       description: 'Monitor and respond to customer feedback',
       icon: (
@@ -136,18 +151,18 @@ function AdminDashboardContent() {
       trend: 'up'
     },
     {
+      title: 'Total Inquiries',
+      value: stats?.totalInquiries || 0,
+      change: 'New leads this week',
+      icon: '📨',
+      trend: 'up'
+    },
+    {
       title: 'Available Cars',
       value: stats?.availableCars || 0,
       change: `${stats?.bookedCars || 0} currently booked`,
       icon: '✅',
       trend: 'stable'
-    },
-    {
-      title: 'Avg. Rating',
-      value: stats?.avgRating || '0.0',
-      change: 'Based on all reviews',
-      icon: '⭐',
-      trend: 'up'
     }
   ]
 

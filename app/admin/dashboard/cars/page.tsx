@@ -699,7 +699,7 @@ function AdminCarsContent() {
 
 export default function AdminCarsPage() {
   return (
-    <ProtectedAdmin>
+    <ProtectedAdmin allowedRoles={['admin']}>
       <AdminCarsContent />
     </ProtectedAdmin>
   )

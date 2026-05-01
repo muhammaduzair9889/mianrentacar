@@ -4,9 +4,15 @@ import Vehicle from '../../../../../models/Vehicle'
 import { verifyAdminFromRequest } from '../../../../../lib/auth'
 import mongoose from 'mongoose'
 
+type VehicleImage = {
+  url: string
+  publicId: string
+  isPrimary: boolean
+}
+
 export async function PUT(req: Request, { params }: { params: { id: string } }) {
   try {
-    await verifyAdminFromRequest(req)
+    await verifyAdminFromRequest(req, ['admin'])
   } catch (err) {
     return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 })
   }
@@ -39,7 +45,7 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
     }
     
     // CRITICAL FIX: Process images array
-    let images = []
+    let images: VehicleImage[] = []
     
     // Use images from request if provided (from form) - REPLACE ALL images
     if (Array.isArray(body.images)) {
@@ -65,7 +71,7 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
     
     // CRITICAL: Ensure at least one image is primary
     if (images.length > 0) {
-      const hasPrimary = images.some(img => img.isPrimary)
+      const hasPrimary = images.some((img: VehicleImage) => img.isPrimary)
       if (!hasPrimary) {
         images[0].isPrimary = true
       }
@@ -79,7 +85,7 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
     console.log('📸 Processed images for update:', {
       total: images.length,
       primaryUrl: imageUrl,
-      allImages: images.map((img: any, i: number) => `${i + 1}: ${img.url}${img.isPrimary ? ' (primary)' : ''}`)
+      allImages: images.map((img: VehicleImage, i: number) => `${i + 1}: ${img.url}${img.isPrimary ? ' (primary)' : ''}`)
     })
     
     // CRITICAL: Prepare update data with safe cleanup
@@ -127,6 +133,8 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
       // Contact
       phoneNumber: body.phoneNumber !== undefined ? String(body.phoneNumber).trim() : existingVehicle.phoneNumber,
       whatsappNumber: body.whatsappNumber !== undefined ? String(body.whatsappNumber).trim() : existingVehicle.whatsappNumber,
+      cityId: body.cityId !== undefined ? body.cityId : existingVehicle.cityId,
+      cityName: body.cityName !== undefined ? String(body.cityName).trim() : existingVehicle.cityName,
       
       // Additional details
       engineCapacity: body.engineCapacity !== undefined ? String(body.engineCapacity).trim() : existingVehicle.engineCapacity,
@@ -151,7 +159,7 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
       imagesCount: updateData.images?.length || 0,
       imageUrl: updateData.imageUrl,
       hasImagesField: !!updateData.images,
-      allImages: updateData.images?.map((img: any) => img.url) || []
+      allImages: updateData.images?.map((img: VehicleImage) => img.url) || []
     })
     
     const updated = await Vehicle.findByIdAndUpdate(
@@ -173,7 +181,7 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
     console.log('✅ Vehicle updated successfully:', {
       id: updated._id,
       imagesCount: updated.images?.length || 0,
-      savedImages: updated.images ? updated.images.map((img: any) => img.url) : []
+      savedImages: updated.images ? updated.images.map((img: VehicleImage) => img.url) : []
     })
     
     return NextResponse.json({ 
