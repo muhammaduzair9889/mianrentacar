@@ -1,7 +1,6 @@
-# Main Rent A Cars — Module 1 scaffold
+# Main Rent & Tours - Complete Car Rental Platform
 
-This repo contains the Module 1 implementation for the "Main Rent A Cars" app:
-Next.js (App Router) + Tailwind + MongoDB + Cloudinary + Vercel Serverless API routes.
+A modern, full-stack car rental application built with Next.js, MongoDB, and Docker. Deploy to production with domain support, multi-city management, and comprehensive admin dashboard.
 
 ## ⚡ Quick Reference
 
